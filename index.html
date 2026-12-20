@@ -36,6 +36,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <style>
     html, body {
@@ -111,6 +112,7 @@
 
   <!-- Hidden File Input (supports multi-file PDF selection) -->
   <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" multiple class="hidden" aria-label="Select PDF files" />
+  <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="hidden" aria-label="Select Excel or CSV file with PDF names" />
 
   <!-- Top Header & Persistent Privacy Banner -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
@@ -308,6 +310,61 @@
             <p id="prefix-preview-name" class="text-xs text-slate-500 mt-1 truncate">
               Example: Document_01_p1-2.pdf
             </p>
+          </div>
+
+          <!-- Excel Auto-Naming Section -->
+          <div class="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/90">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span class="text-xs font-bold text-slate-800 uppercase tracking-wide truncate">Name PDFs from Excel</span>
+              </div>
+              <button id="btn-clear-excel" type="button"
+                      class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-50 transition-colors">
+                Remove
+              </button>
+            </div>
+
+            <button id="btn-upload-excel" type="button"
+                    class="touch-target w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-700 font-semibold text-xs sm:text-sm transition-colors">
+              <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span id="excel-upload-btn-label" class="truncate">Upload Excel / CSV Name List</span>
+            </button>
+
+            <div id="excel-config-panel" class="hidden mt-3 space-y-2.5">
+              <!-- Sheet Selector (shown when workbook has sheets) -->
+              <div id="excel-sheet-row" class="hidden">
+                <label for="select-excel-sheet" class="block text-[11px] font-semibold text-slate-600 mb-1">Worksheet</label>
+                <select id="select-excel-sheet"
+                        class="touch-target w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </select>
+              </div>
+
+              <!-- Column & Row Start Inputs -->
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="input-excel-col" class="block text-[11px] font-semibold text-slate-600 mb-1">Start Column</label>
+                  <input id="input-excel-col" type="text" value="A" placeholder="e.g. A or 1" maxlength="6"
+                         class="touch-target w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                </div>
+                <div>
+                  <label for="input-excel-row" class="block text-[11px] font-semibold text-slate-600 mb-1">Start Row</label>
+                  <input id="input-excel-row" type="number" min="1" value="2" placeholder="e.g. 2" inputmode="numeric"
+                         class="touch-target w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                </div>
+              </div>
+
+              <!-- Live Excel Name Preview -->
+              <div id="excel-status-box" class="rounded-lg bg-emerald-50 border border-emerald-200/80 px-3 py-2 text-xs text-emerald-900">
+                <div id="excel-count-summary" class="font-semibold">0 names found</div>
+                <ul id="excel-names-preview" class="mt-1 space-y-0.5 text-[11px] text-emerald-800/90"></ul>
+              </div>
+              <p id="excel-error-msg" class="hidden text-xs text-rose-600 font-medium"></p>
+            </div>
           </div>
 
           <!-- Split Mode Segmented Tabs -->
@@ -556,6 +613,12 @@
         lastZipFilename: '',
         splitListExpanded: true,
         isBusy: false,
+        excelWorkbook: null,
+        excelFileName: '',
+        excelSheetName: '',
+        excelStartCol: 'A',
+        excelStartRow: 2,
+        excelNames: [],
       };
 
       let uidCounter = 0;
@@ -672,6 +735,19 @@
         exportPanel: document.getElementById('export-panel'),
         inputFilePrefix: document.getElementById('input-file-prefix'),
         prefixPreviewName: document.getElementById('prefix-preview-name'),
+        excelFileInput: document.getElementById('excel-file-input'),
+        btnUploadExcel: document.getElementById('btn-upload-excel'),
+        excelUploadBtnLabel: document.getElementById('excel-upload-btn-label'),
+        btnClearExcel: document.getElementById('btn-clear-excel'),
+        excelConfigPanel: document.getElementById('excel-config-panel'),
+        excelSheetRow: document.getElementById('excel-sheet-row'),
+        selectExcelSheet: document.getElementById('select-excel-sheet'),
+        inputExcelCol: document.getElementById('input-excel-col'),
+        inputExcelRow: document.getElementById('input-excel-row'),
+        excelStatusBox: document.getElementById('excel-status-box'),
+        excelCountSummary: document.getElementById('excel-count-summary'),
+        excelNamesPreview: document.getElementById('excel-names-preview'),
+        excelErrorMsg: document.getElementById('excel-error-msg'),
         tabSplitInterval: document.getElementById('tab-split-interval'),
         tabSplitExtract: document.getElementById('tab-split-extract'),
         panelSplitInterval: document.getElementById('panel-split-interval'),
@@ -793,6 +869,195 @@
           .replace(/\s+/g, '_')
           .slice(0, 60);
         return cleaned || 'Document';
+      }
+
+      function sanitizeExcelPdfName(raw) {
+        const cleaned = String(raw == null ? '' : raw)
+          .replace(/\.pdf$/i, '')
+          .replace(/[\/\\:*?"<>|\r\n\t]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 120);
+        return cleaned;
+      }
+
+      function parseExcelColumnInput(raw) {
+        const val = String(raw || '').trim().toUpperCase();
+        if (!val) return null;
+        if (/^\d+$/.test(val)) {
+          const num = parseInt(val, 10);
+          return num >= 1 && num <= 16384 ? num - 1 : null;
+        }
+        if (/^[A-Z]{1,3}$/.test(val)) {
+          let colIndex = 0;
+          for (let i = 0; i < val.length; i++) {
+            colIndex = colIndex * 26 + (val.charCodeAt(i) - 64);
+          }
+          return colIndex >= 1 && colIndex <= 16384 ? colIndex - 1 : null;
+        }
+        return null;
+      }
+
+      function colIndexToLetter(colIdx) {
+        let n = colIdx + 1;
+        let letters = '';
+        while (n > 0) {
+          const rem = (n - 1) % 26;
+          letters = String.fromCharCode(65 + rem) + letters;
+          n = Math.floor((n - 1) / 26);
+        }
+        return letters || 'A';
+      }
+
+      function makeUniquePdfFilename(baseName, usedLowerSet) {
+        let candidate = `${baseName}.pdf`;
+        let counter = 2;
+        while (usedLowerSet.has(candidate.toLowerCase())) {
+          candidate = `${baseName}_${counter}.pdf`;
+          counter++;
+        }
+        usedLowerSet.add(candidate.toLowerCase());
+        return candidate;
+      }
+
+      function extractNamesFromExcel() {
+        state.excelNames = [];
+        if (!state.excelWorkbook || !state.excelSheetName) {
+          dom.excelConfigPanel.classList.add('hidden');
+          dom.btnClearExcel.classList.add('hidden');
+          dom.excelUploadBtnLabel.textContent = 'Upload Excel / CSV Name List';
+          updateSplitPreviews();
+          return;
+        }
+
+        const colIdx = parseExcelColumnInput(dom.inputExcelCol.value);
+        const startRow = parseInt(dom.inputExcelRow.value, 10);
+
+        if (colIdx === null) {
+          dom.excelErrorMsg.textContent = 'Enter a valid column letter (e.g. A, B) or number (e.g. 1, 2).';
+          dom.excelErrorMsg.classList.remove('hidden');
+          dom.excelStatusBox.classList.add('hidden');
+          updateSplitPreviews();
+          return;
+        }
+        if (!Number.isInteger(startRow) || startRow < 1) {
+          dom.excelErrorMsg.textContent = 'Enter a valid start row number (1 or greater).';
+          dom.excelErrorMsg.classList.remove('hidden');
+          dom.excelStatusBox.classList.add('hidden');
+          updateSplitPreviews();
+          return;
+        }
+
+        dom.excelErrorMsg.classList.add('hidden');
+        dom.excelStatusBox.classList.remove('hidden');
+        state.excelStartCol = colIndexToLetter(colIdx);
+        state.excelStartRow = startRow;
+
+        const sheet = state.excelWorkbook.Sheets[state.excelSheetName];
+        if (!sheet || !sheet['!ref']) {
+          dom.excelCountSummary.textContent = 'Selected sheet is empty.';
+          dom.excelNamesPreview.innerHTML = '';
+          updateSplitPreviews();
+          return;
+        }
+
+        const range = window.XLSX.utils.decode_range(sheet['!ref']);
+        const names = [];
+        const startRowIdx = startRow - 1;
+
+        for (let r = startRowIdx; r <= range.e.r; r++) {
+          const addr = window.XLSX.utils.encode_cell({ c: colIdx, r });
+          const cell = sheet[addr];
+          const rawVal = cell ? (cell.w !== undefined ? cell.w : cell.v) : '';
+          const cleaned = sanitizeExcelPdfName(rawVal);
+          if (cleaned) {
+            names.push(cleaned);
+          }
+        }
+
+        state.excelNames = names;
+        const cellRef = `${state.excelStartCol}${startRow}`;
+        dom.excelCountSummary.textContent = names.length > 0
+          ? `Found ${names.length} ${names.length === 1 ? 'name' : 'names'} starting at ${cellRef}`
+          : `No non-empty cells found starting at ${cellRef}`;
+
+        dom.excelNamesPreview.innerHTML = '';
+        const previewUsed = new Set();
+        names.slice(0, 3).forEach((name, idx) => {
+          const li = document.createElement('li');
+          li.className = 'truncate';
+          li.textContent = `${idx + 1}. ${makeUniquePdfFilename(name, previewUsed)}`;
+          dom.excelNamesPreview.appendChild(li);
+        });
+        if (names.length > 3) {
+          const more = document.createElement('li');
+          more.className = 'text-emerald-700/80 font-medium';
+          more.textContent = `+ ${names.length - 3} more...`;
+          dom.excelNamesPreview.appendChild(more);
+        }
+
+        updateSplitPreviews();
+      }
+
+      async function handleExcelFile(file) {
+        if (!file) return;
+        if (!window.XLSX) {
+          showToast('Excel parser library is still loading. Please retry in a moment.', 'error');
+          return;
+        }
+
+        const isValidExt = /\.(xlsx|xls|csv)$/i.test(file.name);
+        if (!isValidExt) {
+          showToast(`"${file.name}" is not a supported spreadsheet (.xlsx, .xls, or .csv).`, 'error');
+          return;
+        }
+
+        try {
+          const buffer = await file.arrayBuffer();
+          const workbook = window.XLSX.read(buffer, { type: 'array' });
+          if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+            showToast(`"${file.name}" contains no readable sheets.`, 'error');
+            return;
+          }
+
+          state.excelWorkbook = workbook;
+          state.excelFileName = file.name;
+          state.excelSheetName = workbook.SheetNames[0];
+
+          dom.selectExcelSheet.innerHTML = '';
+          workbook.SheetNames.forEach((name) => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            dom.selectExcelSheet.appendChild(opt);
+          });
+          dom.excelSheetRow.classList.toggle('hidden', workbook.SheetNames.length <= 1);
+
+          dom.excelUploadBtnLabel.textContent = file.name;
+          dom.btnClearExcel.classList.remove('hidden');
+          dom.excelConfigPanel.classList.remove('hidden');
+
+          extractNamesFromExcel();
+          showToast(`Loaded "${file.name}" (${state.excelNames.length} names from ${state.excelStartCol}${state.excelStartRow}).`, 'success');
+        } catch (err) {
+          showToast(`Could not parse "${file.name}". Please upload a valid Excel or CSV file.`, 'error');
+        }
+      }
+
+      function clearExcelData(silent = false) {
+        state.excelWorkbook = null;
+        state.excelFileName = '';
+        state.excelSheetName = '';
+        state.excelNames = [];
+        dom.excelFileInput.value = '';
+        dom.excelConfigPanel.classList.add('hidden');
+        dom.btnClearExcel.classList.add('hidden');
+        dom.excelUploadBtnLabel.textContent = 'Upload Excel / CSV Name List';
+        dom.excelNamesPreview.innerHTML = '';
+        updateSplitPreviews();
+        if (!silent) {
+          showToast('Excel name list removed. Reverted to prefix naming.', 'info', 2800);
+        }
       }
 
       function padIndex(num, total) {
@@ -1242,7 +1507,14 @@
           const rangeStr = firstEnd === 1 ? 'p1' : `p1-${firstEnd}`;
           dom.intervalPreviewText.textContent = `Will generate ${numFiles} PDF ${numFiles === 1 ? 'file' : 'files'}`;
           if (state.splitMode === 'interval') {
-            dom.prefixPreviewName.textContent = `Example: ${prefix}_${padIndex(1, numFiles)}_${rangeStr}.pdf`;
+            if (state.excelNames.length > 0) {
+              const extraNote = state.excelNames.length < numFiles
+                ? ` (+${numFiles - state.excelNames.length} fallback)`
+                : '';
+              dom.prefixPreviewName.textContent = `Excel 1st: ${state.excelNames[0]}.pdf${extraNote}`;
+            } else {
+              dom.prefixPreviewName.textContent = `Example: ${prefix}_${padIndex(1, numFiles)}_${rangeStr}.pdf`;
+            }
             dom.btnRunSplitLabel.textContent = numFiles > 1 ? `Split & Download ZIP (${numFiles})` : 'Export Split PDF';
           }
         }
@@ -1262,14 +1534,23 @@
         } else if (state.extractMode === 'combined') {
           dom.extractPreviewText.textContent = `Will generate 1 combined PDF (${selCount} ${selCount === 1 ? 'page' : 'pages'})`;
           if (state.splitMode === 'extract') {
-            dom.prefixPreviewName.textContent = `Example: ${prefix}_extracted_${selCount}p.pdf`;
+            dom.prefixPreviewName.textContent = state.excelNames.length > 0
+              ? `Excel Name: ${state.excelNames[0]}.pdf`
+              : `Example: ${prefix}_extracted_${selCount}p.pdf`;
             dom.btnRunSplitLabel.textContent = 'Download Combined PDF';
           }
         } else {
           dom.extractPreviewText.textContent = `Will generate ${selCount} individual PDF ${selCount === 1 ? 'file' : 'files'}`;
           if (state.splitMode === 'extract') {
             const firstSeq = selectedPages[0].seqNum;
-            dom.prefixPreviewName.textContent = `Example: ${prefix}_${padIndex(1, selCount)}_p${firstSeq}.pdf`;
+            if (state.excelNames.length > 0) {
+              const extraNote = state.excelNames.length < selCount
+                ? ` (+${selCount - state.excelNames.length} fallback)`
+                : '';
+              dom.prefixPreviewName.textContent = `Excel 1st: ${state.excelNames[0]}.pdf${extraNote}`;
+            } else {
+              dom.prefixPreviewName.textContent = `Example: ${prefix}_${padIndex(1, selCount)}_p${firstSeq}.pdf`;
+            }
             dom.btnRunSplitLabel.textContent = selCount > 1 ? `Extract & Download ZIP (${selCount})` : 'Download Extracted PDF';
           }
         }
@@ -1383,6 +1664,13 @@
 
         const prefix = sanitizeFilePrefix(dom.inputFilePrefix.value);
         const chunks = []; // Array of { filename, rangeLabel, items, startNum, totalNum }
+        const usedFilenames = new Set();
+
+        const resolveChunkFilename = (index, fallbackBase) => {
+          const excelName = state.excelNames[index];
+          const base = excelName ? excelName : fallbackBase;
+          return makeUniquePdfFilename(base, usedFilenames);
+        };
 
         if (state.splitMode === 'interval') {
           const interval = parseInt(dom.inputSplitInterval.value, 10);
@@ -1400,7 +1688,8 @@
             const pStart = startIdx + 1;
             const pEnd = endIdx;
             const rangeLabel = pStart === pEnd ? `p${pStart}` : `p${pStart}-${pEnd}`;
-            const filename = `${prefix}_${padIndex(c + 1, totalChunks)}_${rangeLabel}.pdf`;
+            const fallbackBase = `${prefix}_${padIndex(c + 1, totalChunks)}_${rangeLabel}`;
+            const filename = resolveChunkFilename(c, fallbackBase);
 
             chunks.push({
               filename,
@@ -1423,7 +1712,8 @@
 
           if (state.extractMode === 'combined') {
             const items = selectedEntries.map((e) => e.page);
-            const filename = `${prefix}_extracted_${items.length}p.pdf`;
+            const fallbackBase = `${prefix}_extracted_${items.length}p`;
+            const filename = resolveChunkFilename(0, fallbackBase);
             chunks.push({
               filename,
               rangeLabel: `${items.length} selected ${items.length === 1 ? 'page' : 'pages'}`,
@@ -1435,7 +1725,8 @@
             const totalChunks = selectedEntries.length;
             selectedEntries.forEach((entry, idx) => {
               const rangeLabel = `p${entry.seqNum}`;
-              const filename = `${prefix}_${padIndex(idx + 1, totalChunks)}_${rangeLabel}.pdf`;
+              const fallbackBase = `${prefix}_${padIndex(idx + 1, totalChunks)}_${rangeLabel}`;
+              const filename = resolveChunkFilename(idx, fallbackBase);
               chunks.push({
                 filename,
                 rangeLabel,
@@ -1584,6 +1875,7 @@
         state.prefixTouchedByUser = false;
         state.filePrefix = 'Document';
         dom.inputFilePrefix.value = 'Document';
+        clearExcelData(true);
         clearLastSplitResults();
         renderWorkspace();
         showToast('Workspace cleared and browser memory freed.', 'info');
@@ -1796,6 +2088,28 @@
         state.prefixTouchedByUser = true;
         updateSplitPreviews();
       });
+
+      // Excel Auto-Naming event listeners
+      dom.btnUploadExcel.addEventListener('click', () => {
+        dom.excelFileInput.value = '';
+        dom.excelFileInput.click();
+      });
+
+      dom.excelFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          handleExcelFile(e.target.files[0]);
+        }
+      });
+
+      dom.btnClearExcel.addEventListener('click', () => clearExcelData(false));
+
+      dom.selectExcelSheet.addEventListener('change', (e) => {
+        state.excelSheetName = e.target.value;
+        extractNamesFromExcel();
+      });
+
+      dom.inputExcelCol.addEventListener('input', extractNamesFromExcel);
+      dom.inputExcelRow.addEventListener('input', extractNamesFromExcel);
 
       // Page numbering toggles
       dom.togglePageNumbers.addEventListener('change', (e) => {
