@@ -308,41 +308,121 @@ export async function loadSourcePdfLibCache(pageItems) {
   for (const fileId of uniqueIds) {
     const src = state.sourceFiles.get(fileId);
     if (!src) continue;
-    cache.set(fileId, await window.PDFLib.PDFDocument.load(src.arrayBuffer));
+    const pdfDoc = await window.PDFLib.PDFDocument.load(src.arrayBuffer);
+
+    // Apply any user-edited AcroForm field values before copying pages
+    try {
+      const form = pdfDoc.getForm();
+      const fields = form.getFields();
+      for (const f of fields) {
+        const key = `${fileId}::${f.getName()}`;
+        if (!(key in state.formFieldValues)) continue;
+        const val = state.formFieldValues[key];
+        const typeName = f.constructor.name;
+        if (typeName === 'PDFTextField') {
+          f.setText(String(val ?? ''));
+        } else if (typeName === 'PDFCheckBox') {
+          if (val) f.check();
+          else f.uncheck();
+        }
+      }
+    } catch {
+      // Document has no AcroForm or unsupported field type
+    }
+
+    cache.set(fileId, pdfDoc);
   }
   return cache;
 }
 
 /**
- * Draw any editor annotations (text, whiteout, redaction, signature, pen, highlight, stamps)
- * stored as normalized (0..1) coordinates onto a pdf-lib page.
+ * Losslessly bakes all Pro Editor annotations (text, stamps, whiteout, redaction,
+ * rectangles, circles, lines, arrows, freehand pen, highlights, signatures & images)
+ * onto a pdf-lib page.
  */
 async function bakeAnnotationsOntoPage(outDoc, pdfPage, annotations = []) {
   if (!annotations || annotations.length === 0) return;
   const { width, height } = pdfPage.getSize();
-  const font = await outDoc.embedFont(window.PDFLib.StandardFonts.HelveticaBold);
+  const fontBold = await outDoc.embedFont(window.PDFLib.StandardFonts.HelveticaBold);
+  const fontReg = await outDoc.embedFont(window.PDFLib.StandardFonts.Helvetica);
 
   for (const a of annotations) {
-    if (a.type === 'rect' || a.type === 'whiteout' || a.type === 'redact') {
+    const opacity = a.opacity ?? 1;
+
+    if (a.type === 'whiteout' || a.type === 'redact') {
       const rgb = hexToRgbNormalized(a.color || (a.type === 'redact' ? '#000000' : '#ffffff'));
       const x = a.x * width;
       const w = a.w * width;
       const h = a.h * height;
       const y = height - (a.y * height) - h;
-      pdfPage.drawRectangle({
+      pdfPage.drawRectangle({ x, y, width: w, height: h, color: window.PDFLib.rgb(rgb.r, rgb.g, rgb.b), opacity });
+    } else if (a.type === 'rect') {
+      const rgb = hexToRgbNormalized(a.color || '#4f46e5');
+      const x = a.x * width;
+      const w = a.w * width;
+      const h = a.h * height;
+      const y = height - (a.y * height) - h;
+      const opts = {
         x, y, width: w, height: h,
-        color: window.PDFLib.rgb(rgb.r, rgb.g, rgb.b),
-        opacity: a.opacity ?? 1,
-      });
+        borderColor: window.PDFLib.rgb(rgb.r, rgb.g, rgb.b),
+        borderWidth: (a.thickness || 2.5) * (width / 595),
+        borderOpacity: opacity,
+      };
+      if (a.filled) {
+        opts.color = window.PDFLib.rgb(rgb.r, rgb.g, rgb.b);
+        opts.opacity = Math.min(opacity, 0.22);
+      }
+      pdfPage.drawRectangle(opts);
+    } else if (a.type === 'circle') {
+      const rgb = hexToRgbNormalized(a.color || '#4f46e5');
+      const cx = (a.x + a.w / 2) * width;
+      const cy = height - (a.y + a.h / 2) * height;
+      const rx = Math.max(1, (a.w * width) / 2);
+      const ry = Math.max(1, (a.h * height) / 2);
+      const opts = {
+        x: cx, y: cy, xScale: rx, yScale: ry,
+        borderColor: window.PDFLib.rgb(rgb.r, rgb.g, rgb.b),
+        borderWidth: (a.thickness || 2.5) * (width / 595),
+        borderOpacity: opacity,
+      };
+      if (a.filled) {
+        opts.color = window.PDFLib.rgb(rgb.r, rgb.g, rgb.b);
+        opts.opacity = Math.min(opacity, 0.22);
+      }
+      pdfPage.drawEllipse(opts);
+    } else if (a.type === 'line' || a.type === 'arrow') {
+      const rgb = hexToRgbNormalized(a.color || '#4f46e5');
+      const x1 = a.x * width;
+      const y1 = height - a.y * height;
+      const x2 = (a.x2 ?? (a.x + a.w)) * width;
+      const y2 = height - (a.y2 ?? (a.y + a.h)) * height;
+      const thickness = (a.thickness || 2.5) * (width / 595);
+      const col = window.PDFLib.rgb(rgb.r, rgb.g, rgb.b);
+      pdfPage.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness, color: col, opacity });
+
+      if (a.type === 'arrow') {
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const headLen = Math.max(10, thickness * 4.5);
+        for (const offset of [Math.PI / 6, -Math.PI / 6]) {
+          pdfPage.drawLine({
+            start: { x: x2, y: y2 },
+            end: { x: x2 - headLen * Math.cos(angle - offset), y: y2 - headLen * Math.sin(angle - offset) },
+            thickness,
+            color: col,
+            opacity,
+          });
+        }
+      }
     } else if (a.type === 'text' || a.type === 'stamp') {
       const rgb = hexToRgbNormalized(a.color || '#111827');
       const size = Math.max(8, Math.round((a.size || 18) * (width / 595)));
       const x = a.x * width;
       const y = height - (a.y * height) - size;
+      const font = (a.bold === false && a.type === 'text') ? fontReg : fontBold;
       pdfPage.drawText(String(a.text || ''), {
         x, y, size, font,
         color: window.PDFLib.rgb(rgb.r, rgb.g, rgb.b),
-        opacity: a.opacity ?? 1,
+        opacity,
       });
     } else if (a.type === 'image' && a.dataUrl) {
       try {
@@ -352,14 +432,14 @@ async function bakeAnnotationsOntoPage(outDoc, pdfPage, annotations = []) {
         const h = a.h * height;
         const x = a.x * width;
         const y = height - (a.y * height) - h;
-        pdfPage.drawImage(img, { x, y, width: w, height: h, opacity: a.opacity ?? 1 });
+        pdfPage.drawImage(img, { x, y, width: w, height: h, opacity });
       } catch {
-        // Skip invalid image embed gracefully
+        // Ignore invalid image data
       }
     } else if ((a.type === 'pen' || a.type === 'highlight') && Array.isArray(a.points) && a.points.length > 1) {
       const rgb = hexToRgbNormalized(a.color || (a.type === 'highlight' ? '#facc15' : '#4f46e5'));
       const thickness = (a.thickness || (a.type === 'highlight' ? 14 : 3)) * (width / 595);
-      const opacity = a.type === 'highlight' ? 0.35 : 1;
+      const op = a.type === 'highlight' ? 0.35 : opacity;
       for (let i = 1; i < a.points.length; i++) {
         const p1 = a.points[i - 1];
         const p2 = a.points[i];
@@ -368,7 +448,7 @@ async function bakeAnnotationsOntoPage(outDoc, pdfPage, annotations = []) {
           end: { x: p2.x * width, y: height - p2.y * height },
           thickness,
           color: window.PDFLib.rgb(rgb.r, rgb.g, rgb.b),
-          opacity,
+          opacity: op,
         });
       }
     }
@@ -376,11 +456,10 @@ async function bakeAnnotationsOntoPage(outDoc, pdfPage, annotations = []) {
 }
 
 export async function buildPdfBlobFromPageItems(pageItems, sourceCache, numberingConfig) {
-  let outDoc = await window.PDFLib.PDFDocument.create();
+  const outDoc = await window.PDFLib.PDFDocument.create();
   const fontReg = await outDoc.embedFont(window.PDFLib.StandardFonts.Helvetica);
   const fontBold = await outDoc.embedFont(window.PDFLib.StandardFonts.HelveticaBold);
 
-  // Apply metadata if provided
   if (state.metadata.title) outDoc.setTitle(state.metadata.title);
   if (state.metadata.author) outDoc.setAuthor(state.metadata.author);
   if (state.metadata.subject) outDoc.setSubject(state.metadata.subject);
@@ -403,10 +482,8 @@ export async function buildPdfBlobFromPageItems(pageItems, sourceCache, numberin
       targetPage.setRotation(window.PDFLib.degrees((currentAngle + item.rotation) % 360));
     }
 
-    // Bake page editor annotations
     await bakeAnnotationsOntoPage(outDoc, targetPage, item.annotations);
 
-    // Stamp Watermark if enabled
     if (state.watermark.enabled && state.watermark.text.trim()) {
       const { width, height } = targetPage.getSize();
       const rgb = hexToRgbNormalized(state.watermark.color);
@@ -424,7 +501,6 @@ export async function buildPdfBlobFromPageItems(pageItems, sourceCache, numberin
       });
     }
 
-    // Stamp Footer Page Number if enabled
     if (numberingConfig && numberingConfig.enabled) {
       const label = `Page ${numberingConfig.startNumber + i} of ${numberingConfig.totalNumber}`;
       const fontSize = 10;
@@ -441,12 +517,9 @@ export async function buildPdfBlobFromPageItems(pageItems, sourceCache, numberin
   }
 
   let bytes = await outDoc.save();
-
-  // Optional Privacy Flatten (rasterizes pages into non-selectable JPEG images)
   if (state.flattenOutput) {
     bytes = await flattenPdfBytes(bytes, 1.35, 0.82);
   }
-
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
