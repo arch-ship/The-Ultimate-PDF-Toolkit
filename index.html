@@ -470,71 +470,347 @@
     </div>
   </div>
 
-  <!-- Interactive PDF Page Editor Modal -->
-  <div id="page-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex flex-col p-3 sm:p-5">
-    <div class="bg-white rounded-3xl max-w-5xl w-full mx-auto flex-1 flex flex-col overflow-hidden shadow-2xl">
-      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-slate-50">
-        <div class="flex items-center gap-2">
-          <h3 id="editor-page-title" class="text-sm sm:text-base font-extrabold text-slate-900">Edit Page</h3>
-          <input id="editor-color" type="color" value="#4f46e5" class="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer" title="Tool color" />
+  <!-- Hidden Inputs for Pro PDF Page Editor -->
+  <input id="editor-image-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+  <input id="sig-upload-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+
+  <!-- Pro Dark Studio PDF Page Editor Modal (Figma / Acrobat Pro inspired) -->
+  <div id="page-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-950 text-slate-100 flex flex-col select-none">
+
+    <!-- Top Command Bar -->
+    <header class="shrink-0 h-14 px-2.5 sm:px-4 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+      <!-- Brand & Page Switcher -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden sm:flex items-center gap-2 pr-2 border-r border-slate-800">
+          <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-sm">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+          </span>
+          <span class="text-xs font-extrabold tracking-tight text-white">Studio Editor</span>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" data-editor-tool="text" class="touch-target px-3 rounded-xl text-xs font-bold bg-brand-600 text-white">Text</button>
-          <button type="button" data-editor-tool="signature" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Sign</button>
-          <button type="button" data-editor-tool="whiteout" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Whiteout</button>
-          <button type="button" data-editor-tool="redact" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Redact</button>
-          <button type="button" data-editor-tool="pen" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Pen</button>
-          <button type="button" data-editor-tool="highlight" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Highlight</button>
-          <button type="button" data-editor-tool="stamp" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Stamp</button>
+
+        <!-- Multi-Page Prev / Next Navigation -->
+        <div class="flex items-center bg-slate-800/90 border border-slate-700/80 rounded-xl p-0.5">
+          <button id="btn-editor-prev-page" type="button" title="Previous Page" class="touch-target !min-h-[36px] !min-w-[36px] rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+          </button>
+          <span id="editor-page-counter" class="px-2.5 text-xs font-bold text-slate-200 tabular-nums whitespace-nowrap">Page 1 of 1</span>
+          <button id="btn-editor-next-page" type="button" title="Next Page" class="touch-target !min-h-[36px] !min-w-[36px] rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </button>
         </div>
       </div>
 
-      <!-- Tool Sub-Options -->
-      <div class="px-4 py-2 border-b border-slate-100 bg-white flex flex-wrap items-center gap-2">
-        <div id="editor-text-opts" class="flex items-center gap-2 flex-1">
-          <input id="editor-text-value" type="text" placeholder="Type text, then click on page to place..." class="touch-target flex-1 px-3 rounded-xl border border-slate-200 text-xs sm:text-sm" />
-          <input id="editor-text-size" type="number" min="10" max="64" value="18" class="touch-target w-20 px-2 rounded-xl border border-slate-200 text-xs font-bold" />
+      <!-- Center Zoom & Undo/Redo Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="flex items-center bg-slate-800/90 border border-slate-700/80 rounded-xl p-0.5">
+          <button id="btn-editor-zoom-out" type="button" title="Zoom Out" class="touch-target !min-h-[36px] !min-w-[36px] rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12h-15"/></svg>
+          </button>
+          <span id="editor-zoom-label" class="px-2 text-xs font-bold text-slate-200 tabular-nums w-12 text-center">100%</span>
+          <button id="btn-editor-zoom-in" type="button" title="Zoom In" class="touch-target !min-h-[36px] !min-w-[36px] rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          </button>
+          <button id="btn-editor-zoom-fit" type="button" title="Reset Zoom to 100%" class="touch-target !min-h-[36px] px-2.5 rounded-lg hover:bg-slate-700 text-[11px] font-bold text-slate-300 hover:text-white transition">Fit</button>
         </div>
-        <div id="editor-stamp-opts" class="hidden flex items-center gap-2">
-          <select id="editor-stamp-value" class="touch-target px-3 rounded-xl border border-slate-200 text-xs font-bold">
-            <option value="APPROVED">APPROVED</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="CONFIDENTIAL">CONFIDENTIAL</option>
-            <option value="PAID">PAID</option>
-          </select>
-        </div>
-        <button id="btn-editor-undo" type="button" class="touch-target px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Undo</button>
-        <button id="btn-editor-clear" type="button" class="touch-target px-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">Clear</button>
-      </div>
 
-      <!-- Zoomed Page Canvas Stage -->
-      <div class="flex-1 overflow-auto bg-slate-200/70 p-4 flex items-start justify-center">
-        <div class="relative inline-block shadow-xl bg-white">
-          <canvas id="editor-bg-canvas" class="block max-w-full h-auto"></canvas>
-          <canvas id="editor-overlay-canvas" class="absolute inset-0 w-full h-full cursor-crosshair touch-none"></canvas>
+        <div class="flex items-center bg-slate-800/90 border border-slate-700/80 rounded-xl p-0.5">
+          <button id="btn-editor-undo" type="button" title="Undo (Ctrl+Z)" class="touch-target !min-h-[36px] !min-w-[36px] rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition disabled:opacity-35">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+          </button>
+          <button id="btn-editor-redo" type="button" title="Redo (Ctrl+Y)" class="touch-target !min-h-[36px] !min-w-[36px] rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition disabled:opacity-35">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3"/></svg>
+          </button>
         </div>
       </div>
 
-      <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-200 bg-slate-50">
-        <button id="btn-editor-cancel" type="button" class="touch-target px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">Cancel</button>
-        <button id="btn-editor-save" type="button" class="btn-premium touch-target px-5 rounded-xl text-white text-sm font-bold">Save Annotations</button>
+      <!-- Right Action Buttons -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-editor-apply-all" type="button" title="Apply selected object or all page annotations to every page" class="touch-target !min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-300 hover:text-indigo-200 text-xs font-bold flex items-center gap-1.5 transition whitespace-nowrap">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3"/></svg>
+          <span class="hidden md:inline">Apply to All</span>
+        </button>
+        <button id="btn-editor-cancel" type="button" class="touch-target !min-h-[38px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
+        <button id="btn-editor-save" type="button" class="btn-premium touch-target !min-h-[38px] px-3.5 sm:px-4 rounded-xl text-white text-xs font-bold whitespace-nowrap">Save &amp; Done</button>
       </div>
+    </header>
+
+    <!-- Main 3-Pane Studio Workspace -->
+    <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+
+      <!-- Left Vertical Tool Rail (horizontal scrollable strip on mobile) -->
+      <aside class="shrink-0 bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 p-1.5 lg:py-2.5 lg:px-1.5 flex lg:flex-col items-center gap-1 overflow-x-auto lg:overflow-y-auto no-scrollbar lg:w-[68px]">
+        <!-- Select / Move (V) -->
+        <button type="button" data-editor-tool="select" title="Select / Move (V)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 bg-indigo-600 text-white shadow-md transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 3.21V20.8l4.86-4.86h8.14L5.5 3.21z"/></svg>
+          <span class="text-[9px] font-bold leading-none">Select</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">V</span>
+        </button>
+
+        <!-- Smart Replace Existing PDF Text (E) -->
+        <button type="button" data-editor-tool="smart-replace" title="Smart Edit Existing PDF Text (E)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+          <span class="text-[9px] font-bold leading-none">Edit</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">E</span>
+        </button>
+
+        <!-- Text (T) -->
+        <button type="button" data-editor-tool="text" title="Add Text (T)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <span class="text-sm font-black leading-none">T</span>
+          <span class="text-[9px] font-bold leading-none">Text</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">T</span>
+        </button>
+
+        <div class="w-px h-7 lg:w-8 lg:h-px bg-slate-800 my-0.5 shrink-0"></div>
+
+        <!-- Rectangle (R) -->
+        <button type="button" data-editor-tool="rect" title="Rectangle (R)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg>
+          <span class="text-[9px] font-bold leading-none">Rect</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">R</span>
+        </button>
+
+        <!-- Ellipse / Circle (O) -->
+        <button type="button" data-editor-tool="circle" title="Circle / Ellipse (O)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+          <span class="text-[9px] font-bold leading-none">Oval</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">O</span>
+        </button>
+
+        <!-- Line (L) -->
+        <button type="button" data-editor-tool="line" title="Straight Line (L)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M5 19L19 5"/></svg>
+          <span class="text-[9px] font-bold leading-none">Line</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">L</span>
+        </button>
+
+        <!-- Arrow (A) -->
+        <button type="button" data-editor-tool="arrow" title="Arrow (A)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25"/></svg>
+          <span class="text-[9px] font-bold leading-none">Arrow</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">A</span>
+        </button>
+
+        <div class="w-px h-7 lg:w-8 lg:h-px bg-slate-800 my-0.5 shrink-0"></div>
+
+        <!-- Pen (P) -->
+        <button type="button" data-editor-tool="pen" title="Freehand Pen (P)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/></svg>
+          <span class="text-[9px] font-bold leading-none">Pen</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">P</span>
+        </button>
+
+        <!-- Highlighter (H) -->
+        <button type="button" data-editor-tool="highlight" title="Highlighter (H)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42"/></svg>
+          <span class="text-[9px] font-bold leading-none">Hi-Lite</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">H</span>
+        </button>
+
+        <!-- Whiteout (W) -->
+        <button type="button" data-editor-tool="whiteout" title="Whiteout / Erase (W)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5v10.5H3.75z"/><path stroke-linecap="round" d="M8 12h8"/></svg>
+          <span class="text-[9px] font-bold leading-none">Erase</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">W</span>
+        </button>
+
+        <!-- Redact (X) -->
+        <button type="button" data-editor-tool="redact" title="Black Redaction (X)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/></svg>
+          <span class="text-[9px] font-bold leading-none">Redact</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">X</span>
+        </button>
+
+        <div class="w-px h-7 lg:w-8 lg:h-px bg-slate-800 my-0.5 shrink-0"></div>
+
+        <!-- Stamp (M) -->
+        <button type="button" data-editor-tool="stamp" title="Stamp Badge (M)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z"/></svg>
+          <span class="text-[9px] font-bold leading-none">Stamp</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">M</span>
+        </button>
+
+        <!-- Signature (S) -->
+        <button type="button" data-editor-tool="signature" title="Signature Studio (S)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17c3-6 5-10 7-10s1 8 3 8 3-5 5-5 2 4 3 4"/></svg>
+          <span class="text-[9px] font-bold leading-none">Sign</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">S</span>
+        </button>
+
+        <!-- Insert Image / Seal (I) -->
+        <button type="button" data-editor-tool="image" title="Insert Image / Logo / Seal (I)" class="touch-target !min-w-[46px] !min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:bg-slate-800 transition relative">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/></svg>
+          <span class="text-[9px] font-bold leading-none">Image</span>
+          <span class="hidden lg:block absolute top-1 right-1 text-[8px] opacity-60 font-mono">I</span>
+        </button>
+      </aside>
+
+      <!-- Center Zoomable Canvas Stage + Bottom Hint Bar -->
+      <div class="flex-1 min-w-0 min-h-0 flex flex-col">
+        <div class="flex-1 overflow-auto editor-stage-bg dark-scroll p-4 sm:p-8 flex items-start justify-center">
+          <div id="editor-stage-wrap" class="relative shrink-0 bg-white shadow-[0_24px_64px_rgba(0,0,0,0.65)] ring-1 ring-white/10">
+            <canvas id="editor-bg-canvas" class="block w-full h-full"></canvas>
+            <canvas id="editor-overlay-canvas" class="absolute inset-0 w-full h-full touch-none"></canvas>
+          </div>
+        </div>
+        <!-- Status / Shortcut Hint Bar -->
+        <div class="shrink-0 px-3 py-1.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span id="editor-tool-hint" class="truncate">Select: Click any object to move, drag corner handle to resize, or press Delete.</span>
+          <span class="hidden md:inline shrink-0 text-[10px] text-slate-500 font-mono">Ctrl+Z Undo · Ctrl+Y Redo · Del Remove · Esc Close</span>
+        </div>
+      </div>
+
+      <!-- Right Tabbed Inspector Panel (Properties / Layers / Forms) -->
+      <aside class="shrink-0 w-full lg:w-[296px] max-h-[34vh] lg:max-h-none bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col">
+        <!-- Inspector Tabs -->
+        <div class="shrink-0 p-2 border-b border-slate-800 grid grid-cols-3 gap-1 bg-slate-950/40">
+          <button type="button" data-inspector-tab="props" class="touch-target !min-h-[36px] rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition">Properties</button>
+          <button type="button" data-inspector-tab="layers" class="touch-target !min-h-[36px] rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition flex items-center justify-center gap-1">
+            <span>Layers</span>
+            <span id="editor-layers-count" class="px-1.5 py-0.5 rounded-full bg-slate-800 text-[10px] font-mono">0</span>
+          </button>
+          <button type="button" data-inspector-tab="forms" class="touch-target !min-h-[36px] rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition flex items-center justify-center gap-1">
+            <span>Forms</span>
+            <span id="editor-forms-count" class="px-1.5 py-0.5 rounded-full bg-slate-800 text-[10px] font-mono">0</span>
+          </button>
+        </div>
+
+        <!-- Inspector Scrollable Body -->
+        <div class="flex-1 overflow-y-auto dark-scroll p-3.5 space-y-4">
+
+          <!-- TAB 1: Properties -->
+          <div id="inspector-pane-props" class="space-y-4">
+            <!-- Color & Quick Swatches -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Color</span>
+                <input id="editor-color" type="color" value="#4f46e5" class="w-8 h-7 rounded-md border border-slate-700 bg-slate-800 cursor-pointer" title="Custom color" />
+              </div>
+              <div class="grid grid-cols-7 gap-1.5">
+                <button type="button" data-color-swatch="#0f172a" class="h-7 rounded-lg bg-[#0f172a] border border-slate-600 hover:scale-105 transition" title="Slate Black"></button>
+                <button type="button" data-color-swatch="#4f46e5" class="h-7 rounded-lg bg-[#4f46e5] border border-white/20 hover:scale-105 transition" title="Indigo"></button>
+                <button type="button" data-color-swatch="#dc2626" class="h-7 rounded-lg bg-[#dc2626] border border-white/20 hover:scale-105 transition" title="Red"></button>
+                <button type="button" data-color-swatch="#059669" class="h-7 rounded-lg bg-[#059669] border border-white/20 hover:scale-105 transition" title="Emerald"></button>
+                <button type="button" data-color-swatch="#d97706" class="h-7 rounded-lg bg-[#d97706] border border-white/20 hover:scale-105 transition" title="Amber"></button>
+                <button type="button" data-color-swatch="#facc15" class="h-7 rounded-lg bg-[#facc15] border border-white/20 hover:scale-105 transition" title="Highlighter Yellow"></button>
+                <button type="button" data-color-swatch="#2563eb" class="h-7 rounded-lg bg-[#2563eb] border border-white/20 hover:scale-105 transition" title="Blue"></button>
+              </div>
+            </div>
+
+            <!-- Text Options Group -->
+            <div id="inspector-text-group" class="space-y-2.5 pt-3 border-t border-slate-800">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Text Content</label>
+              <input id="editor-text-value" type="text" placeholder="Type text, then click page..." class="touch-target !min-h-[40px] w-full px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-indigo-500" />
+              <div class="flex items-center gap-2">
+                <div class="flex-1">
+                  <label class="block text-[10px] font-semibold text-slate-400 mb-1">Font Size</label>
+                  <input id="editor-text-size" type="number" min="8" max="96" value="18" class="touch-target !min-h-[38px] w-full px-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold" />
+                </div>
+                <label class="flex items-center gap-2 mt-4 px-3 h-[38px] rounded-xl bg-slate-800 border border-slate-700 cursor-pointer">
+                  <input id="editor-text-bold" type="checkbox" checked class="w-4 h-4 rounded accent-indigo-500" />
+                  <span class="text-xs font-bold text-slate-200">Bold</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Stamp Options Group -->
+            <div id="inspector-stamp-group" class="hidden space-y-2 pt-3 border-t border-slate-800">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Stamp Preset</label>
+              <select id="editor-stamp-value" class="touch-target !min-h-[40px] w-full px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold">
+                <option value="APPROVED">APPROVED</option>
+                <option value="DRAFT">DRAFT</option>
+                <option value="CONFIDENTIAL">CONFIDENTIAL</option>
+                <option value="PAID">PAID</option>
+                <option value="REVIEWED">REVIEWED</option>
+                <option value="DATE">TODAY'S DATE</option>
+              </select>
+            </div>
+
+            <!-- Stroke, Fill & Opacity Group -->
+            <div id="inspector-shape-group" class="space-y-3 pt-3 border-t border-slate-800">
+              <div>
+                <div class="flex items-center justify-between text-[11px] mb-1">
+                  <span class="font-bold uppercase tracking-wider text-slate-400">Stroke Width</span>
+                  <span id="editor-thickness-val" class="font-mono text-indigo-300">2.5px</span>
+                </div>
+                <input id="editor-thickness" type="range" min="1" max="12" step="0.5" value="2.5" class="w-full accent-indigo-500 cursor-pointer" />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between text-[11px] mb-1">
+                  <span class="font-bold uppercase tracking-wider text-slate-400">Opacity</span>
+                  <span id="editor-opacity-val" class="font-mono text-indigo-300">100%</span>
+                </div>
+                <input id="editor-opacity" type="range" min="0.1" max="1" step="0.05" value="1" class="w-full accent-indigo-500 cursor-pointer" />
+              </div>
+
+              <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/80 cursor-pointer">
+                <span class="text-xs font-semibold text-slate-300">Fill Shape Interior</span>
+                <input id="editor-shape-filled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500" />
+              </label>
+            </div>
+
+            <!-- Selected Object Actions -->
+            <div id="inspector-selected-actions" class="hidden space-y-2 pt-3 border-t border-slate-800">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-indigo-400">Selected Object</span>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="btn-obj-duplicate" type="button" class="touch-target !min-h-[38px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">Duplicate</button>
+                <button id="btn-obj-delete" type="button" class="touch-target !min-h-[38px] px-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-800/70 text-rose-300 text-xs font-bold transition">Delete</button>
+                <button id="btn-obj-front" type="button" class="touch-target !min-h-[38px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-semibold transition">Bring Forward</button>
+                <button id="btn-obj-back" type="button" class="touch-target !min-h-[38px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-semibold transition">Send Back</button>
+              </div>
+            </div>
+
+            <!-- Clear Page Annotations -->
+            <div class="pt-3 border-t border-slate-800">
+              <button id="btn-editor-clear" type="button" class="touch-target !min-h-[38px] w-full rounded-xl bg-slate-800/70 hover:bg-rose-950/70 border border-slate-700 hover:border-rose-800 text-slate-400 hover:text-rose-300 text-xs font-bold transition">Clear Page Annotations</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: Layers / Objects -->
+          <div id="inspector-pane-layers" class="hidden space-y-2">
+            <p class="text-[11px] text-slate-400">Click any layer to select, reorder, or delete it.</p>
+            <div id="editor-layers-list" class="space-y-1.5"></div>
+          </div>
+
+          <!-- TAB 3: Interactive PDF AcroForm Fields -->
+          <div id="inspector-pane-forms" class="hidden space-y-2.5">
+            <p class="text-[11px] text-slate-400">Detected native PDF form fields are filled losslessly on export.</p>
+            <div id="editor-forms-list" class="space-y-2"></div>
+          </div>
+
+        </div>
+      </aside>
     </div>
   </div>
 
-  <!-- Signature Pad Modal -->
-  <div id="sig-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="modal-card-animate bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-3">
-      <h3 class="text-base font-extrabold text-slate-900">Draw or Type Signature</h3>
-      <canvas id="sig-pad-canvas" width="420" height="150" class="w-full h-36 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 touch-none cursor-crosshair"></canvas>
-      <div class="flex gap-2">
-        <input id="sig-type-input" type="text" placeholder="Or type signature..." class="touch-target flex-1 px-3 rounded-xl border border-slate-200 text-sm" />
-        <button id="btn-sig-type-apply" type="button" class="touch-target px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Apply</button>
+  <!-- Pro Signature Studio Modal (Draw / Type / Upload + Saved Signatures Library) -->
+  <div id="sig-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card-animate bg-slate-900 border border-slate-700 text-slate-100 rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Signature Studio</h3>
+          <p class="text-xs text-slate-400">Draw, type cursive, upload PNG, or pick a saved signature.</p>
+        </div>
+        <button id="btn-sig-upload" type="button" class="touch-target !min-h-[38px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-300 text-xs font-bold transition">Upload PNG</button>
       </div>
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="btn-sig-clear" type="button" class="touch-target px-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">Clear</button>
-        <button id="btn-sig-cancel" type="button" class="touch-target px-3 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold">Cancel</button>
-        <button id="btn-sig-insert" type="button" class="btn-premium touch-target px-4 rounded-xl text-white text-xs font-bold">Insert Signature</button>
+
+      <canvas id="sig-pad-canvas" width="460" height="150" class="w-full h-36 rounded-2xl border-2 border-dashed border-slate-600 bg-white touch-none cursor-crosshair"></canvas>
+
+      <div class="flex gap-2">
+        <input id="sig-type-input" type="text" placeholder="Or type full name for cursive signature..." class="touch-target flex-1 px-3 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-400 text-sm focus:outline-none focus:border-indigo-500" />
+        <button id="btn-sig-type-apply" type="button" class="touch-target px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">Render</button>
+      </div>
+
+      <!-- Saved Signatures Library -->
+      <div class="space-y-1.5">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Saved Signatures (Local Browser)</span>
+        <div id="sig-saved-list" class="flex flex-wrap gap-2 min-h-[44px] items-center"></div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="btn-sig-clear" type="button" class="touch-target px-3.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-800/70 text-rose-300 text-xs font-bold transition">Clear</button>
+        <button id="btn-sig-cancel" type="button" class="touch-target px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
+        <button id="btn-sig-insert" type="button" class="btn-premium touch-target px-4 rounded-xl text-white text-xs font-bold">Save &amp; Insert</button>
       </div>
     </div>
   </div>
