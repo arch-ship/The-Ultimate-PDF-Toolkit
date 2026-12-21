@@ -1,0 +1,18 @@
+{
+  "name": "LocalPDF Studio Pro",
+  "short_name": "LocalPDF Pro",
+  "description": "100% private, zero-backend browser studio for PDF editing, merging, splitting, compression, images, audio, video, and quick docs.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
