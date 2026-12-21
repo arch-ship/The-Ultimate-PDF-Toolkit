@@ -3,27 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>LocalPDF Studio — Private Browser PDF Editor, Merger &amp; Splitter</title>
+  <meta name="theme-color" content="#4f46e5" />
+  <title>LocalPDF Studio Pro — All-in-One Private Browser Document &amp; Media Suite</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-          },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
             brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              200: '#c7d2fe',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
-              800: '#3730a3',
+              50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+              400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+              800: '#3730a3', 900: '#312e81',
             }
           }
         }
@@ -31,2155 +29,543 @@
     };
   </script>
 
-  <!-- Pinned Stable UMD/Global CDN Libraries -->
+  <!-- Core Pinned Libraries (PDF + Excel + ZIP + Download) -->
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
-  <style>
-    html, body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    /* Minimum 44x44px touch target helper */
-    .touch-target {
-      min-width: 44px;
-      min-height: 44px;
-    }
-
-    /* Thumbnail rotation transitions */
-    .thumb-canvas {
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-      transform-origin: center center;
-    }
-
-    /* Dropzone active state */
-    .dropzone-active {
-      border-color: #4f46e5 !important;
-      background-color: #eef2ff !important;
-      transform: scale(1.005);
-    }
-
-    /* Subtle checkerboard behind thumbnails */
-    .thumb-stage {
-      background-image:
-        linear-gradient(45deg, #f1f5f9 25%, transparent 25%),
-        linear-gradient(-45deg, #f1f5f9 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #f1f5f9 75%),
-        linear-gradient(-45deg, transparent 75%, #f1f5f9 75%);
-      background-size: 16px 16px;
-      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-    }
-
-    /* Custom toggle switch */
-    .toggle-checkbox:checked + .toggle-track {
-      background-color: #4f46e5;
-    }
-    .toggle-checkbox:checked + .toggle-track .toggle-knob {
-      transform: translateX(20px);
-    }
-
-    /* Toast entrance animation */
-    @keyframes toastIn {
-      from {
-        opacity: 0;
-        transform: translateY(-10px) scale(0.97);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-    .toast-enter {
-      animation: toastIn 0.2s ease-out forwards;
-    }
-
-    /* Safe area spacing for mobile sticky footer */
-    .safe-bottom {
-      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-    }
-  </style>
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col selection:bg-brand-100 selection:text-brand-800">
+<body class="text-slate-900 min-h-screen flex flex-col selection:bg-brand-100 selection:text-brand-800">
 
-  <!-- Non-blocking Toast Container -->
-  <div id="toast-container" aria-live="polite" aria-atomic="true"
-       class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none">
-  </div>
+  <!-- Toast Notifications -->
+  <div id="toast-container" aria-live="polite" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Hidden File Input (supports multi-file PDF selection) -->
-  <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" multiple class="hidden" aria-label="Select PDF files" />
-  <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="hidden" aria-label="Select Excel or CSV file with PDF names" />
+  <!-- Hidden File Inputs -->
+  <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" multiple class="hidden" />
+  <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+  <input id="tool-img-to-pdf-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
+  <input id="audio-file-input" type="file" accept="audio/*" class="hidden" />
+  <input id="video-file-input" type="file" accept="video/*" class="hidden" />
+  <input id="docs-office-input" type="file" accept=".docx,.pptx" class="hidden" />
 
-  <!-- Top Header & Persistent Privacy Banner -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <!-- Persistent Privacy Trust Badge Bar -->
-    <div class="bg-emerald-50 border-b border-emerald-200/80 px-4 py-2">
-      <div class="max-w-7xl mx-auto flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-emerald-900 text-center">
-        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-        </svg>
-        <span>100% Private: Files are processed locally on your device and never uploaded.</span>
+  <!-- Mobile Slide-Over Drawer Backdrop -->
+  <div id="drawer-backdrop" class="hidden lg:hidden fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-xs transition-opacity duration-300 opacity-0"></div>
+
+  <!-- Header -->
+  <header class="glass-header border-b border-slate-200/75 sticky top-0 z-30">
+    <!-- Persistent Privacy Badge -->
+    <div class="bg-gradient-to-r from-emerald-50/90 via-teal-50/90 to-emerald-50/90 border-b border-emerald-200/60 px-4 py-1.5">
+      <div class="max-w-7xl mx-auto flex items-center justify-center gap-2 text-[11px] sm:text-xs font-medium text-emerald-900 text-center">
+        <span class="relative flex h-2 w-2 shrink-0">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+        </span>
+        <span>100% Private &bull; Zero Limits &bull; Works Offline (PWA) — Files never leave your device.</span>
       </div>
     </div>
 
-    <!-- Main App Bar -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-        </div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="assets/icon.svg" alt="LocalPDF Studio Pro" class="w-10 h-10 rounded-xl shadow-md shrink-0" />
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">LocalPDF Studio</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Zero-backend PDF Editor, Merger &amp; Smart Splitter</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">LocalPDF Studio</h1>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200/70">Pro</span>
+          </div>
+          <p class="text-[11px] text-slate-500 hidden sm:block">Modular Client-Side PDF, Image, Audio, Video &amp; Quick Docs Hub</p>
         </div>
       </div>
 
-      <!-- Workspace Stats & Top Actions (visible when files are loaded) -->
-      <div id="header-workspace-controls" class="hidden flex-wrap items-center gap-2 sm:gap-3">
-        <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-700">
+      <!-- Workspace Quick Controls -->
+      <div id="header-workspace-controls" class="hidden flex-wrap items-center gap-2">
+        <div class="flex items-center gap-2 bg-slate-100/90 border border-slate-200/70 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 tabular-nums">
           <span id="stat-files">0 files</span>
-          <span class="text-slate-300" aria-hidden="true">&bull;</span>
+          <span class="text-slate-300">&bull;</span>
           <span id="stat-pages">0 pages</span>
         </div>
-
-        <button id="btn-header-add" type="button"
-                class="touch-target inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-sm transition-colors">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span>Add More PDFs</span>
+        <button id="btn-header-add" type="button" class="btn-tactile touch-target inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200/60 font-semibold text-xs sm:text-sm">
+          <span>+ Add More PDFs</span>
         </button>
-
-        <button id="btn-header-merge" type="button"
-                class="hidden lg:inline-flex touch-target items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition-colors">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
+        <button id="btn-header-merge" type="button" class="hidden lg:inline-flex btn-premium touch-target items-center gap-1.5 px-4 py-2 rounded-xl text-white font-semibold text-sm">
           <span>Export Merged PDF</span>
         </button>
-
-        <button id="btn-clear-all" type="button"
-                class="touch-target inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:border-rose-300 hover:bg-rose-50 text-slate-600 hover:text-rose-700 font-medium text-sm transition-colors">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
-          <span class="hidden sm:inline">Clear All</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 pb-28 lg:pb-10">
-
-    <!-- Empty State / Upload Dropzone -->
-    <section id="empty-state" class="max-w-2xl mx-auto my-4 sm:my-10">
-      <div id="dropzone"
-           class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-8 sm:p-12 text-center shadow-sm transition-all cursor-pointer hover:border-brand-400 hover:bg-slate-50/70">
-        <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
-          <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
-        </div>
-
-        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-2">Drop your PDFs here to begin</h2>
-        <p class="text-sm sm:text-base text-slate-500 mb-6 max-w-md mx-auto">
-          Merge multiple files, rotate or reorder individual pages, add page numbers, and smart-split into clean PDFs or a ZIP archive.
-        </p>
-
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button id="btn-select-files" type="button"
-                  class="touch-target w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-base shadow-sm transition-colors">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Choose PDF Files</span>
-          </button>
-
-          <button id="btn-load-sample" type="button"
-                  class="touch-target w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-sm transition-colors">
-            <svg class="w-4 h-4 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-            </svg>
-            <span>Try with Sample PDF</span>
-          </button>
-        </div>
-
-        <p class="text-xs text-slate-400 mt-5">Supports multi-file upload &bull; Lossless vector output &bull; No file size upload limits</p>
-      </div>
-
-      <!-- Feature Highlights -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
-        <div class="bg-white rounded-xl border border-slate-200/80 p-4">
-          <div class="text-brand-600 font-semibold text-sm mb-1">Lossless Editing</div>
-          <p class="text-xs text-slate-500">Original fonts, vector graphics, and image sharpness stay untouched via client-side page copying.</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200/80 p-4">
-          <div class="text-brand-600 font-semibold text-sm mb-1">Smart Splitting</div>
-          <p class="text-xs text-slate-500">Split by fixed page intervals or extract selected pages into one PDF or a one-tap ZIP bundle.</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200/80 p-4">
-          <div class="text-brand-600 font-semibold text-sm mb-1">Mobile Memory Safe</div>
-          <p class="text-xs text-slate-500">Thumbnails render lazily on scroll at low memory footprint with instant CSS rotation.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Active Workspace (hidden until >= 1 page exists) -->
-    <div id="workspace-view" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-      <!-- Left/Main Column: Bulk Toolbar + Visual Page Grid -->
-      <section class="lg:col-span-8 flex flex-col gap-4">
-
-        <!-- Compact Dropzone Strip for Dragging More PDFs Anytime -->
-        <div id="workspace-drop-strip"
-             class="bg-white border border-dashed border-slate-300 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 transition-all">
-          <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
-            <svg class="w-4 h-4 text-brand-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span>Drag &amp; drop more PDFs anywhere here to append to your workspace</span>
-          </div>
-          <div id="source-files-pills" class="flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <!-- Bulk Selection Toolbar -->
-        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span id="selection-count-badge"
-                  class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-              0 selected
-            </span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button id="btn-select-all" type="button"
-                    class="touch-target px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
-              Select All
-            </button>
-            <button id="btn-deselect-all" type="button"
-                    class="touch-target px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
-              Deselect All
-            </button>
-            <button id="btn-invert-selection" type="button"
-                    class="touch-target px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
-              Invert
-            </button>
-            <button id="btn-delete-selected" type="button"
-                    class="touch-target px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    disabled>
-              Delete Selected
-            </button>
-          </div>
-        </div>
-
-        <!-- Visual Page Grid -->
-        <div id="pages-grid"
-             class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4"
-             aria-label="PDF pages grid">
-        </div>
-      </section>
-
-      <!-- Right Sidebar (Desktop) / Below Grid (Mobile): Export, Merge, Page Numbering & Smart Split -->
-      <aside id="export-panel" class="lg:col-span-4 lg:sticky lg:top-28 flex flex-col gap-4">
-
-        <!-- Smart Split Panel (Primary Feature) -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <svg class="w-5 h-5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z" />
-              </svg>
-              <span>Smart Split</span>
-            </h2>
-            <span class="text-xs font-medium text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full">Lossless</span>
-          </div>
-
-          <!-- Custom File Prefix -->
-          <div class="mb-4">
-            <label for="input-file-prefix" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">
-              Output File Prefix
-            </label>
-            <input id="input-file-prefix" type="text" value="Document" maxlength="60" placeholder="e.g. Brochure"
-                   class="touch-target w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-            <p id="prefix-preview-name" class="text-xs text-slate-500 mt-1 truncate">
-              Example: Document_01_p1-2.pdf
-            </p>
-          </div>
-
-          <!-- Excel Auto-Naming Section -->
-          <div class="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200/90">
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span class="text-xs font-bold text-slate-800 uppercase tracking-wide truncate">Name PDFs from Excel</span>
-              </div>
-              <button id="btn-clear-excel" type="button"
-                      class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-50 transition-colors">
-                Remove
-              </button>
-            </div>
-
-            <button id="btn-upload-excel" type="button"
-                    class="touch-target w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-700 font-semibold text-xs sm:text-sm transition-colors">
-              <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
-              <span id="excel-upload-btn-label" class="truncate">Upload Excel / CSV Name List</span>
-            </button>
-
-            <div id="excel-config-panel" class="hidden mt-3 space-y-2.5">
-              <!-- Sheet Selector (shown when workbook has sheets) -->
-              <div id="excel-sheet-row" class="hidden">
-                <label for="select-excel-sheet" class="block text-[11px] font-semibold text-slate-600 mb-1">Worksheet</label>
-                <select id="select-excel-sheet"
-                        class="touch-target w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                </select>
-              </div>
-
-              <!-- Column & Row Start Inputs -->
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label for="input-excel-col" class="block text-[11px] font-semibold text-slate-600 mb-1">Start Column</label>
-                  <input id="input-excel-col" type="text" value="A" placeholder="e.g. A or 1" maxlength="6"
-                         class="touch-target w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                </div>
-                <div>
-                  <label for="input-excel-row" class="block text-[11px] font-semibold text-slate-600 mb-1">Start Row</label>
-                  <input id="input-excel-row" type="number" min="1" value="2" placeholder="e.g. 2" inputmode="numeric"
-                         class="touch-target w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                </div>
-              </div>
-
-              <!-- Live Excel Name Preview -->
-              <div id="excel-status-box" class="rounded-lg bg-emerald-50 border border-emerald-200/80 px-3 py-2 text-xs text-emerald-900">
-                <div id="excel-count-summary" class="font-semibold">0 names found</div>
-                <ul id="excel-names-preview" class="mt-1 space-y-0.5 text-[11px] text-emerald-800/90"></ul>
-              </div>
-              <p id="excel-error-msg" class="hidden text-xs text-rose-600 font-medium"></p>
-            </div>
-          </div>
-
-          <!-- Split Mode Segmented Tabs -->
-          <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-4" role="tablist" aria-label="Split mode">
-            <button id="tab-split-interval" type="button" role="tab" aria-selected="true"
-                    class="touch-target rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-brand-700 shadow-sm">
-              By Interval
-            </button>
-            <button id="tab-split-extract" type="button" role="tab" aria-selected="false"
-                    class="touch-target rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
-              Extract Selected
-            </button>
-          </div>
-
-          <!-- Option A: Split by Interval -->
-          <div id="panel-split-interval" class="space-y-3">
-            <div>
-              <label for="input-split-interval" class="block text-xs font-semibold text-slate-600 mb-1.5">
-                Split every X pages
-              </label>
-              <div class="flex items-center gap-2">
-                <button id="btn-interval-dec" type="button" aria-label="Decrease pages per split"
-                        class="touch-target w-11 h-11 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-lg flex items-center justify-center">
-                  &minus;
-                </button>
-                <input id="input-split-interval" type="number" min="1" value="2" inputmode="numeric"
-                       class="touch-target flex-1 text-center font-semibold text-base px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                <button id="btn-interval-inc" type="button" aria-label="Increase pages per split"
-                        class="touch-target w-11 h-11 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-lg flex items-center justify-center">
-                  +
-                </button>
-              </div>
-              <p id="interval-error-msg" class="hidden text-xs text-rose-600 font-medium mt-1"></p>
-            </div>
-
-            <div class="bg-brand-50/70 border border-brand-100 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-brand-900 font-medium flex items-center gap-2">
-              <svg class="w-4 h-4 text-brand-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span id="interval-preview-text">Will generate 0 PDF files</span>
-            </div>
-          </div>
-
-          <!-- Option B: Extract Selected -->
-          <div id="panel-split-extract" class="hidden space-y-3">
-            <div class="space-y-2">
-              <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors min-h-[44px]">
-                <input type="radio" name="extract-mode" value="combined" checked
-                       class="w-4 h-4 text-brand-600 focus:ring-brand-500" />
-                <div class="text-xs sm:text-sm">
-                  <div class="font-semibold text-slate-800">One combined PDF</div>
-                  <div class="text-slate-500 text-xs">All checked pages merged in current order</div>
-                </div>
-              </label>
-
-              <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors min-h-[44px]">
-                <input type="radio" name="extract-mode" value="individual"
-                       class="w-4 h-4 text-brand-600 focus:ring-brand-500" />
-                <div class="text-xs sm:text-sm">
-                  <div class="font-semibold text-slate-800">Individual single-page PDFs</div>
-                  <div class="text-slate-500 text-xs">Each checked page as its own file (bundled in ZIP)</div>
-                </div>
-              </label>
-            </div>
-
-            <div class="bg-brand-50/70 border border-brand-100 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-brand-900 font-medium flex items-center gap-2">
-              <svg class="w-4 h-4 text-brand-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span id="extract-preview-text">Select pages to extract</span>
-            </div>
-          </div>
-
-          <!-- Split Export Button -->
-          <button id="btn-run-split" type="button"
-                  class="touch-target mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition-colors">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span id="btn-run-split-label">Split &amp; Download ZIP</span>
-          </button>
-
-          <!-- Collapsible Individual Split Downloads List -->
-          <div id="split-results-container" class="hidden mt-4 pt-4 border-t border-slate-200">
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <button id="btn-toggle-split-list" type="button" aria-expanded="true"
-                      class="touch-target flex-1 flex items-center justify-between text-left text-xs sm:text-sm font-semibold text-slate-800 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors">
-                <span id="split-results-summary">Generated Files (0)</span>
-                <svg id="split-results-chevron" class="w-4 h-4 text-slate-500 transition-transform rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-              <button id="btn-redownload-zip" type="button"
-                      class="hidden touch-target px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors">
-                ZIP All
-              </button>
-            </div>
-            <ul id="split-results-list" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></ul>
-          </div>
-        </div>
-
-        <!-- Page Numbering Annotation Card -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-          <label class="flex items-center justify-between gap-3 cursor-pointer min-h-[44px]">
-            <div>
-              <div class="text-sm font-bold text-slate-900">Add Page Numbers</div>
-              <div class="text-xs text-slate-500">Centered footer stamp ("Page 1 of N")</div>
-            </div>
-            <div class="relative inline-flex items-center shrink-0">
-              <input id="toggle-page-numbers" type="checkbox" class="sr-only toggle-checkbox" />
-              <div class="toggle-track w-11 h-6 bg-slate-300 rounded-full transition-colors p-0.5">
-                <div class="toggle-knob w-5 h-5 bg-white rounded-full shadow-sm transition-transform"></div>
-              </div>
-            </div>
-          </label>
-
-          <div id="page-number-options" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-2">
-            <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">For Split Exports</div>
-            <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-50 cursor-pointer min-h-[44px]">
-              <input type="radio" name="numbering-scope" value="reset" checked class="w-4 h-4 text-brand-600" />
-              <span class="text-xs sm:text-sm text-slate-700">Reset numbering per split file</span>
-            </label>
-            <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-50 cursor-pointer min-h-[44px]">
-              <input type="radio" name="numbering-scope" value="continuous" class="w-4 h-4 text-brand-600" />
-              <span class="text-xs sm:text-sm text-slate-700">Keep continuous numbering across files</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Merge Mode Card -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-          <h2 class="text-base font-bold text-slate-900 mb-1">Merge &amp; Export All</h2>
-          <p class="text-xs text-slate-500 mb-4">Combine all pages in your current workspace order with rotations and numbering applied.</p>
-          <div class="flex flex-col gap-2.5">
-            <button id="btn-sidebar-merge" type="button"
-                    class="touch-target w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition-colors">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-              </svg>
-              <span>Export Merged PDF</span>
-            </button>
-            <button id="btn-sidebar-add" type="button"
-                    class="touch-target w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              <span>+ Add More PDFs</span>
-            </button>
-          </div>
-        </div>
-      </aside>
-    </div>
-  </main>
-
-  <!-- Sticky Bottom Action Bar on Mobile (hidden on lg+ desktop or when workspace is empty) -->
-  <div id="mobile-sticky-bar"
-       class="hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-3 pt-2.5 safe-bottom shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
-    <div class="max-w-lg mx-auto grid grid-cols-2 gap-2.5">
-      <button id="btn-mobile-merge" type="button"
-              class="touch-target inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 active:bg-slate-800 text-white font-semibold text-sm">
-        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-        </svg>
-        <span class="truncate">Merged PDF</span>
-      </button>
-      <button id="btn-mobile-split" type="button"
-              class="touch-target inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-brand-600 active:bg-brand-700 text-white font-semibold text-sm">
-        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121" />
-        </svg>
-        <span class="truncate">Smart Split</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Clear All Confirmation Modal (never uses native confirm()) -->
-  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200">
-      <h3 id="confirm-modal-title" class="text-lg font-bold text-slate-900 mb-2">Clear workspace?</h3>
-      <p class="text-sm text-slate-600 mb-6">
-        This will remove all loaded PDFs and pages from your browser memory. Your original files on disk are never modified.
-      </p>
-      <div class="flex items-center justify-end gap-2.5">
-        <button id="btn-confirm-cancel" type="button"
-                class="touch-target px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm">
-          Cancel
-        </button>
-        <button id="btn-confirm-proceed" type="button"
-                class="touch-target px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm">
+        <button id="btn-clear-all" type="button" class="btn-tactile touch-target inline-flex items-center px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 font-medium text-xs sm:text-sm">
           Clear All
         </button>
       </div>
     </div>
-  </div>
 
-  <!-- Processing Progress Overlay Modal -->
-  <div id="progress-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="progress-status-text">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-      <div class="flex items-center justify-between mb-2">
-        <h3 id="progress-status-text" class="text-sm sm:text-base font-bold text-slate-900">Processing PDF...</h3>
-        <span id="progress-percent" class="text-sm font-bold text-brand-600 tabular-nums">0%</span>
+    <!-- Studio Navigation Bar -->
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="Studios">
+      <button type="button" data-studio-tab="pdf" class="studio-tab active touch-target shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100">PDF Studio</button>
+      <button type="button" data-studio-tab="tools" class="studio-tab touch-target shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100">Image &amp; Compress</button>
+      <button type="button" data-studio-tab="recipes" class="studio-tab touch-target shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100">Recipes</button>
+      <button type="button" data-studio-tab="docs" class="studio-tab touch-target shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100">Quick Docs</button>
+      <button type="button" data-studio-tab="audio" class="studio-tab touch-target shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100">Audio Studio</button>
+      <button type="button" data-studio-tab="video" class="studio-tab touch-target shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100">Video Studio</button>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 pb-28 lg:pb-10">
+
+    <!-- ==================== 1. PDF STUDIO ==================== -->
+    <section id="studio-pdf" class="studio-view">
+      <!-- Empty Dropzone -->
+      <div id="empty-state" class="max-w-3xl mx-auto my-4 sm:my-8">
+        <div id="dropzone" class="glass-panel border-2 border-dashed border-slate-300/90 rounded-3xl p-8 sm:p-12 text-center transition-all cursor-pointer hover:border-brand-400">
+          <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-brand-50 to-violet-100 text-brand-600 flex items-center justify-center">
+            <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">Edit, Merge, Annotate &amp; Smart-Split PDFs</h2>
+          <p class="text-sm text-slate-500 mb-6 max-w-lg mx-auto">Click any page thumbnail to add text, signatures, whiteout, highlights, or stamps. Chain workflows with Recipes and auto-name split ZIPs from Excel.</p>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button id="btn-select-files" type="button" class="btn-premium touch-target w-full sm:w-auto px-7 py-3.5 rounded-2xl text-white font-semibold">+ Choose PDF Files</button>
+            <button id="btn-load-sample" type="button" class="btn-tactile touch-target w-full sm:w-auto px-6 py-3.5 rounded-2xl border border-slate-200 bg-white text-slate-700 font-semibold text-sm">Try with Sample PDF</button>
+          </div>
+        </div>
+
+        <!-- Future Add-ons Roadmap (explicitly reserved for Phase 2) -->
+        <div class="mt-6 glass-panel rounded-2xl border border-white/90 p-4">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2.5">Planned Phase-2 Add-Ons</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="font-bold text-slate-800">Bulk Certificate Generator</div>
+              <div class="text-slate-500 mt-0.5">Template PDF + Excel mail-merge with smart filename suggestions.</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="font-bold text-slate-800">Canva &amp; Figma Importer</div>
+              <div class="text-slate-500 mt-0.5">OAuth/API direct frame import into the workspace.</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="font-bold text-slate-800">Google Drive Direct Upload</div>
+              <div class="text-slate-500 mt-0.5">Push exported PDFs straight to a pasted Drive folder URL.</div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-3">
-        <div id="progress-bar-fill" class="h-full bg-brand-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+
+      <!-- Active Workspace -->
+      <div id="workspace-view" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-8 flex flex-col gap-4">
+          <div id="workspace-drop-strip" class="glass-panel border border-dashed border-slate-300 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm text-slate-600 font-medium">Drag &amp; drop more PDFs here to append</span>
+            <div id="source-files-pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Sticky Bulk + Page Utility Toolbar -->
+          <div class="glass-panel sticky top-[132px] z-20 border border-slate-200/80 rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span id="selection-count-badge" class="inline-flex items-center px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold tabular-nums">0 selected</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btn-select-all" type="button" class="btn-tactile touch-target px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Select All</button>
+              <button id="btn-deselect-all" type="button" class="btn-tactile touch-target px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Deselect All</button>
+              <button id="btn-invert-selection" type="button" class="btn-tactile touch-target px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Invert</button>
+              <button id="btn-insert-blank" type="button" class="btn-tactile touch-target px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700">+ Blank Page</button>
+              <button id="btn-reverse-pages" type="button" class="btn-tactile touch-target px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Reverse</button>
+              <button id="btn-delete-selected" type="button" disabled class="btn-tactile touch-target px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 disabled:opacity-40">Delete Selected</button>
+            </div>
+          </div>
+
+          <div id="pages-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4"></div>
+        </div>
+
+        <!-- Sticky / Slide-Over Tools Sidebar -->
+        <aside id="export-panel" class="sleek-scroll lg:col-span-4 lg:sticky lg:top-[132px] lg:max-h-[calc(100vh-9.5rem)] lg:overflow-y-auto lg:pr-1 flex flex-col gap-4">
+          <div class="flex lg:hidden items-center justify-between pb-3 border-b border-slate-200">
+            <div class="text-sm font-extrabold text-slate-900">Split &amp; Export Studio</div>
+            <button id="btn-close-drawer" type="button" class="touch-target px-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Close</button>
+          </div>
+
+          <!-- Smart Split -->
+          <div class="glass-panel border border-white/90 rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base font-extrabold text-slate-900">Smart Split</h2>
+              <span class="text-[11px] font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full">Lossless</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-4">
+              <button id="tab-split-interval" type="button" class="touch-target rounded-lg text-xs font-bold bg-white text-brand-700 shadow-sm">By Interval</button>
+              <button id="tab-split-extract" type="button" class="touch-target rounded-lg text-xs font-bold text-slate-600">Extract Selected</button>
+            </div>
+
+            <div id="panel-split-interval" class="space-y-3 mb-4">
+              <div class="flex items-center justify-between">
+                <label for="input-split-interval" class="text-xs font-bold text-slate-600 uppercase">Split every X pages</label>
+                <span id="interval-slider-pill" class="text-xs font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md tabular-nums">2 pages / file</span>
+              </div>
+              <input id="slider-split-interval" type="range" min="1" max="10" value="2" class="premium-slider" />
+              <div class="flex justify-between text-[11px] font-semibold text-slate-400">
+                <span>1 pg</span><span id="slider-interval-max">10 pgs</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-interval-dec" type="button" class="touch-target w-11 h-11 rounded-xl border border-slate-200 bg-white font-bold text-lg">&minus;</button>
+                <input id="input-split-interval" type="number" min="1" value="2" class="touch-target flex-1 text-center font-bold px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                <button id="btn-interval-inc" type="button" class="touch-target w-11 h-11 rounded-xl border border-slate-200 bg-white font-bold text-lg">+</button>
+              </div>
+              <p id="interval-error-msg" class="hidden text-xs text-rose-600 font-semibold"></p>
+              <div class="bg-brand-50/80 border border-brand-200/60 rounded-xl px-3 py-2 text-xs font-semibold text-brand-900" id="interval-preview-text">Will generate 0 PDF files</div>
+            </div>
+
+            <div id="panel-split-extract" class="hidden space-y-2 mb-4">
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer min-h-[44px]">
+                <input type="radio" name="extract-mode" value="combined" checked class="w-4 h-4 text-brand-600" />
+                <span class="text-xs font-bold text-slate-800">One combined PDF</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer min-h-[44px]">
+                <input type="radio" name="extract-mode" value="individual" class="w-4 h-4 text-brand-600" />
+                <span class="text-xs font-bold text-slate-800">Individual single-page PDFs (ZIP)</span>
+              </label>
+              <div class="bg-brand-50/80 border border-brand-200/60 rounded-xl px-3 py-2 text-xs font-semibold text-brand-900" id="extract-preview-text">Check one or more pages</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="input-file-prefix" class="block text-xs font-bold text-slate-600 uppercase mb-1">Output File Prefix</label>
+              <input id="input-file-prefix" type="text" value="Document" class="touch-target w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm" />
+              <p id="prefix-preview-name" class="text-xs text-slate-500 mt-1 truncate">Example: Document_01_p1-2.pdf</p>
+            </div>
+
+            <!-- Excel Auto-Naming -->
+            <div class="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-800 uppercase">Name PDFs from Excel</span>
+                <button id="btn-clear-excel" type="button" class="hidden text-xs font-bold text-rose-600">Remove</button>
+              </div>
+              <button id="btn-upload-excel" type="button" class="touch-target w-full px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-white text-slate-700 font-semibold text-xs">
+                <span id="excel-upload-btn-label" class="truncate">Upload Excel / CSV Name List</span>
+              </button>
+              <div id="excel-config-panel" class="hidden mt-2.5 space-y-2">
+                <div id="excel-sheet-row" class="hidden">
+                  <select id="select-excel-sheet" class="touch-target w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="input-excel-col" type="text" value="A" placeholder="Col (A/1)" class="touch-target px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold uppercase" />
+                  <input id="input-excel-row" type="number" min="1" value="2" placeholder="Start Row" class="touch-target px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold" />
+                </div>
+                <div id="excel-status-box" class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-900">
+                  <div id="excel-count-summary" class="font-bold">0 names found</div>
+                  <ul id="excel-names-preview" class="mt-1 space-y-0.5 text-[11px]"></ul>
+                </div>
+                <p id="excel-error-msg" class="hidden text-xs text-rose-600 font-semibold"></p>
+              </div>
+            </div>
+
+            <button id="btn-run-split" type="button" class="btn-premium touch-target w-full px-4 py-3 rounded-xl text-white font-bold text-sm">
+              <span id="btn-run-split-label">Split &amp; Download ZIP</span>
+            </button>
+
+            <div id="split-results-container" class="hidden mt-4 pt-3 border-t border-slate-200">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <button id="btn-toggle-split-list" type="button" class="touch-target flex-1 flex items-center justify-between text-xs font-bold text-slate-800 px-2 rounded-lg hover:bg-slate-100">
+                  <span id="split-results-summary">Generated Files (0)</span>
+                  <svg id="split-results-chevron" class="w-4 h-4 rotate-180 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                </button>
+                <button id="btn-redownload-zip" type="button" class="hidden touch-target px-3 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">ZIP All</button>
+              </div>
+              <ul id="split-results-list" class="sleek-scroll space-y-1.5 max-h-56 overflow-y-auto"></ul>
+            </div>
+          </div>
+
+          <!-- Page Numbering -->
+          <div class="glass-panel border border-white/90 rounded-2xl p-4">
+            <label class="flex items-center justify-between gap-3 cursor-pointer min-h-[44px]">
+              <div>
+                <div class="text-sm font-bold text-slate-900">Add Page Numbers</div>
+                <div class="text-xs text-slate-500">Centered footer ("Page 1 of N")</div>
+              </div>
+              <div class="relative inline-flex items-center shrink-0">
+                <input id="toggle-page-numbers" type="checkbox" class="sr-only toggle-checkbox" />
+                <div class="toggle-track w-11 h-6 bg-slate-300 rounded-full p-0.5"><div class="toggle-knob w-5 h-5 bg-white rounded-full shadow-sm transition-transform"></div></div>
+              </div>
+            </label>
+            <div id="page-number-options" class="hidden mt-2 pt-2 border-t border-slate-100 space-y-1">
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-700 min-h-[44px]"><input type="radio" name="numbering-scope" value="reset" checked /> Reset per split file</label>
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-700 min-h-[44px]"><input type="radio" name="numbering-scope" value="continuous" /> Continuous numbering</label>
+            </div>
+          </div>
+
+          <!-- Merge Card -->
+          <div class="glass-panel border border-white/90 rounded-2xl p-4 flex flex-col gap-2">
+            <button id="btn-sidebar-merge" type="button" class="touch-target w-full px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">Export Merged PDF</button>
+            <button id="btn-sidebar-add" type="button" class="touch-target w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-sm">+ Add More PDFs</button>
+          </div>
+        </aside>
       </div>
-      <p id="progress-subtext" class="text-xs text-slate-500">All processing happens locally on your device.</p>
+    </section>
+
+    <!-- ==================== 2. IMAGE ↔ PDF, COMPRESS, WATERMARK, FLATTEN & METADATA ==================== -->
+    <section id="studio-tools" class="studio-view hidden">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Images -> PDF -->
+        <div class="glass-panel border border-white/90 rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-extrabold text-slate-900">Images &rarr; PDF Converter</h2>
+          <p class="text-xs text-slate-500">Combine JPG, PNG, or WebP photos into a clean PDF with page fit and margins.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="tool-img-page-size" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold">
+              <option value="a4">A4 Page</option><option value="letter">US Letter</option><option value="fit">Fit Image</option>
+            </select>
+            <input id="tool-img-margin" type="number" min="0" max="100" value="24" placeholder="Margin (pt)" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold" />
+          </div>
+          <button id="btn-tool-img-to-pdf" type="button" class="touch-target w-full px-4 py-2.5 rounded-xl border border-dashed border-slate-300 bg-white text-slate-700 font-semibold text-sm">+ Select Images</button>
+          <div id="tool-img-list" class="flex flex-wrap gap-1.5"></div>
+          <button id="btn-export-img-pdf" type="button" disabled class="btn-premium touch-target w-full px-4 py-2.5 rounded-xl text-white font-bold text-sm disabled:opacity-40">Create PDF from Images</button>
+        </div>
+
+        <!-- PDF -> Images ZIP -->
+        <div class="glass-panel border border-white/90 rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-extrabold text-slate-900">PDF &rarr; Images (ZIP)</h2>
+          <p class="text-xs text-slate-500">Export every page in your PDF Studio workspace as crisp PNG or JPG images.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="tool-pdf-img-fmt" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold">
+              <option value="png">PNG (Lossless)</option><option value="jpeg">JPG (Compact)</option>
+            </select>
+            <select id="tool-pdf-img-scale" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold">
+              <option value="1.5">Standard (1.5x)</option><option value="2.0" selected>High Res (2x)</option><option value="3.0">Print (3x)</option>
+            </select>
+          </div>
+          <button id="btn-export-pdf-to-imgs" type="button" class="btn-premium touch-target w-full px-4 py-2.5 rounded-xl text-white font-bold text-sm">Export Pages as Image ZIP</button>
+        </div>
+
+        <!-- PDF Compressor -->
+        <div class="glass-panel border border-white/90 rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-extrabold text-slate-900">PDF Compressor</h2>
+          <p class="text-xs text-slate-500">Shrink heavy scanned PDFs locally with live before/after file size comparison.</p>
+          <select id="tool-compress-preset" class="touch-target w-full px-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold">
+            <option value="portal">Portal Ready (&lt; 1 MB target, compact)</option>
+            <option value="email" selected>Email Ready (Balanced)</option>
+            <option value="high">High Quality (Sharp text)</option>
+          </select>
+          <div id="compress-result-box" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-900"></div>
+          <button id="btn-run-compress" type="button" class="btn-premium touch-target w-full px-4 py-2.5 rounded-xl text-white font-bold text-sm">Compress &amp; Download PDF</button>
+        </div>
+
+        <!-- Watermark, Flatten & Metadata -->
+        <div class="glass-panel border border-white/90 rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-extrabold text-slate-900">Watermarks, Privacy Flatten &amp; Metadata</h2>
+          <label class="flex items-center justify-between gap-2 cursor-pointer min-h-[44px]">
+            <span class="text-xs font-bold text-slate-800">Stamp Diagonal Watermark on Export</span>
+            <input id="wm-enabled" type="checkbox" class="w-5 h-5 text-brand-600 rounded" />
+          </label>
+          <div id="wm-options-panel" class="hidden grid grid-cols-2 gap-2">
+            <input id="wm-text" type="text" value="CONFIDENTIAL" placeholder="Watermark text" class="col-span-2 touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold" />
+            <input id="wm-color" type="color" value="#dc2626" class="touch-target w-full rounded-xl border border-slate-200 p-1 bg-white" />
+            <input id="wm-size" type="number" min="16" max="110" value="48" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs" />
+            <input id="wm-opacity" type="range" min="0.08" max="0.85" step="0.02" value="0.22" class="premium-slider" />
+            <input id="wm-angle" type="number" min="-85" max="85" value="-35" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs" />
+          </div>
+          <label class="flex items-center justify-between gap-2 cursor-pointer min-h-[44px] border-t border-slate-100 pt-2">
+            <span class="text-xs font-bold text-slate-800">Flatten PDF (Non-selectable Privacy Mode)</span>
+            <input id="toggle-flatten" type="checkbox" class="w-5 h-5 text-brand-600 rounded" />
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <input id="meta-title" type="text" placeholder="PDF Title" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs" />
+            <input id="meta-author" type="text" placeholder="Author" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs" />
+            <input id="meta-subject" type="text" placeholder="Subject" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. CHAINED WORKFLOW RECIPES ==================== -->
+    <section id="studio-recipes" class="studio-view hidden space-y-5">
+      <div class="glass-panel border border-white/90 rounded-2xl p-5">
+        <h2 class="text-lg font-extrabold text-slate-900 mb-1">Chained Workflow Recipes</h2>
+        <p class="text-xs text-slate-500 mb-4">Save your current Smart Split, Page Numbering, Watermark &amp; Flatten settings as a reusable 1-click recipe stored locally in your browser.</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="recipe-name-input" type="text" placeholder="Recipe name (e.g. Exam Papers Batch)" class="touch-target flex-1 px-3.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          <select id="recipe-action-select" class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold">
+            <option value="split">Action: Smart Split</option>
+            <option value="merge">Action: Merge All</option>
+          </select>
+          <button id="btn-save-recipe" type="button" class="btn-premium touch-target px-5 rounded-xl text-white font-bold text-sm">Save Current Settings</button>
+        </div>
+      </div>
+      <div id="recipes-list" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== 4. QUICK DOCS (DOCX / PPTX) ==================== -->
+    <section id="studio-docs" class="studio-view hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="glass-panel border border-white/90 rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-extrabold text-slate-900">DOCX Reader &amp; XML Find/Replace (DOCX / PPTX)</h2>
+          <p class="text-xs text-slate-500">Extract text from Word files or replace text across DOCX/PPTX XML while keeping original styling intact.</p>
+          <button id="btn-docs-upload" type="button" class="touch-target w-full px-4 py-3 rounded-xl border border-dashed border-slate-300 bg-white text-slate-700 font-semibold text-sm">
+            <span id="docs-file-label">Upload .docx or .pptx File</span>
+          </button>
+          <textarea id="docs-text-preview" rows="6" readonly placeholder="Extracted document text will appear here..." class="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700"></textarea>
+          <div id="docs-replace-panel" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="docs-find-input" type="text" placeholder="Find text..." class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs" />
+            <input id="docs-replace-input" type="text" placeholder="Replace with..." class="touch-target px-3 rounded-xl border border-slate-200 bg-white text-xs" />
+            <button id="btn-docs-find-replace" type="button" class="btn-premium touch-target px-3 rounded-xl text-white font-bold text-xs">Replace &amp; Download</button>
+          </div>
+        </div>
+
+        <div class="glass-panel border border-white/90 rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-extrabold text-slate-900">Quick PPTX Deck Creator</h2>
+          <p class="text-xs text-slate-500">Write slide outlines below (separate each slide with a blank line) and export a clean 16:9 PowerPoint deck.</p>
+          <textarea id="docs-pptx-outline" rows="9" placeholder="Project Launch Deck&#10;Presented by Your Team&#10;&#10;Key Goals&#10;- Zero backend privacy&#10;- Fast mobile workflows" class="w-full p-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800"></textarea>
+          <button id="btn-docs-create-pptx" type="button" class="btn-premium touch-target w-full px-4 py-3 rounded-xl text-white font-bold text-sm">Generate &amp; Download .pptx</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. AUDIO STUDIO (WEB AUDIO API) ==================== -->
+    <section id="studio-audio" class="studio-view hidden">
+      <div class="max-w-3xl mx-auto glass-panel border border-white/90 rounded-2xl p-5 space-y-4">
+        <h2 class="text-lg font-extrabold text-slate-900">Client-Side Audio Studio</h2>
+        <p class="text-xs text-slate-500">Powered natively by the Web Audio API — instant waveform preview, trimming, fade in/out, volume boost, and WAV export.</p>
+        <button id="btn-audio-upload" type="button" class="touch-target w-full px-4 py-3 rounded-xl border border-dashed border-slate-300 bg-white text-slate-700 font-semibold text-sm">+ Upload Audio File (MP3 / WAV / OGG)</button>
+        <div id="audio-controls-panel" class="hidden space-y-4">
+          <div id="audio-meta-info" class="text-xs font-bold text-slate-600"></div>
+          <canvas id="audio-waveform-canvas" width="760" height="140" class="w-full h-36 rounded-xl bg-slate-100 border border-slate-200"></canvas>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div><label class="text-[11px] font-bold text-slate-600">Start (sec)</label><input id="audio-trim-start" type="number" step="0.1" min="0" value="0" class="touch-target w-full px-3 rounded-xl border border-slate-200 bg-white text-sm" /></div>
+            <div><label class="text-[11px] font-bold text-slate-600">End (sec)</label><input id="audio-trim-end" type="number" step="0.1" min="0" value="10" class="touch-target w-full px-3 rounded-xl border border-slate-200 bg-white text-sm" /></div>
+            <div><label class="text-[11px] font-bold text-slate-600">Fade In (s)</label><input id="audio-fade-in" type="number" step="0.1" min="0" value="0.5" class="touch-target w-full px-3 rounded-xl border border-slate-200 bg-white text-sm" /></div>
+            <div><label class="text-[11px] font-bold text-slate-600">Fade Out (s)</label><input id="audio-fade-out" type="number" step="0.1" min="0" value="0.5" class="touch-target w-full px-3 rounded-xl border border-slate-200 bg-white text-sm" /></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-bold text-slate-600 mb-1"><span>Volume Boost</span><span id="audio-gain-label">100%</span></div>
+            <input id="audio-gain" type="range" min="0.2" max="2.5" step="0.05" value="1" class="premium-slider" />
+          </div>
+          <button id="btn-audio-export" type="button" class="btn-premium touch-target w-full px-4 py-3 rounded-xl text-white font-bold text-sm">Export Edited WAV</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. VIDEO STUDIO (LAZY FFMPEG.WASM) ==================== -->
+    <section id="studio-video" class="studio-view hidden">
+      <div class="max-w-3xl mx-auto glass-panel border border-white/90 rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-extrabold text-slate-900">Video Studio (Lazy-Loaded FFmpeg.wasm)</h2>
+          <span class="px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 text-[10px] font-bold uppercase">On-Demand</span>
+        </div>
+        <p id="video-coop-status" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"></p>
+        <button id="btn-video-upload" type="button" class="touch-target w-full px-4 py-3 rounded-xl border border-dashed border-slate-300 bg-white text-slate-700 font-semibold text-sm">+ Select Video File (MP4 / WebM / MOV)</button>
+        <div id="video-controls-panel" class="hidden space-y-3">
+          <div id="video-file-info" class="text-xs font-bold text-slate-700"></div>
+          <select id="video-mode-select" class="touch-target w-full px-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold">
+            <option value="compress">Compress Video (Smaller MP4)</option>
+            <option value="trim">Trim Clip (Fast Stream Copy)</option>
+            <option value="mp3">Extract Audio as MP3</option>
+            <option value="gif">Convert Clip to Animated GIF</option>
+            <option value="mute">Remove Audio Track (Mute)</option>
+          </select>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-[11px] font-bold text-slate-600">Trim Start (s)</label><input id="video-trim-start" type="number" min="0" value="0" class="touch-target w-full px-3 rounded-xl border border-slate-200 bg-white text-sm" /></div>
+            <div><label class="text-[11px] font-bold text-slate-600">Duration (s)</label><input id="video-trim-dur" type="number" min="1" value="10" class="touch-target w-full px-3 rounded-xl border border-slate-200 bg-white text-sm" /></div>
+          </div>
+          <button id="btn-video-run" type="button" class="btn-premium touch-target w-full px-4 py-3 rounded-xl text-white font-bold text-sm">Load Engine &amp; Process Video</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Sticky Bottom Action Bar (PDF Studio) -->
+  <div id="mobile-sticky-bar" class="hidden lg:hidden fixed bottom-0 inset-x-0 z-30 glass-header border-t border-slate-200 px-3 pt-2.5 safe-bottom">
+    <div class="max-w-lg mx-auto grid grid-cols-2 gap-2.5">
+      <button id="btn-mobile-merge" type="button" class="touch-target rounded-xl bg-slate-900 text-white font-bold text-sm">Merged PDF</button>
+      <button id="btn-mobile-split" type="button" class="btn-premium touch-target rounded-xl text-white font-bold text-sm">Smart Split</button>
     </div>
   </div>
 
-  <script>
-    (function () {
-      'use strict';
-
-      // =========================================================================
-      // 1. Configure PDF.js Worker (Explicitly matched to v3.11.174 CDN build)
-      // =========================================================================
-      const PDFJS_VERSION = '3.11.174';
-      if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.worker.min.js`;
-      }
-
-      // =========================================================================
-      // 2. Non-Destructive Client-Side Application State
-      // =========================================================================
-      const FILE_BADGE_COLORS = [
-        'bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500',
-        'bg-sky-500', 'bg-purple-500', 'bg-teal-500', 'bg-orange-500'
-      ];
-
-      const state = {
-        /** @type {Map<string, { id: string, name: string, arrayBuffer: ArrayBuffer, pdfJsDoc: any, colorClass: string }>} */
-        sourceFiles: new Map(),
-        /** @type {Array<{ id: string, fileId: string, originalPageIndex: number, rotation: number, selected: boolean, rendered: boolean }>} */
-        pages: [],
-        splitMode: 'interval', // 'interval' | 'extract'
-        splitInterval: 2,
-        extractMode: 'combined', // 'combined' | 'individual'
-        filePrefix: 'Document',
-        prefixTouchedByUser: false,
-        addPageNumbers: false,
-        resetNumberingPerSplit: true,
-        /** @type {Array<{ filename: string, blob: Blob, rangeLabel: string, pageCount: number }>} */
-        lastSplitResults: [],
-        lastZipBlob: null,
-        lastZipFilename: '',
-        splitListExpanded: true,
-        isBusy: false,
-        excelWorkbook: null,
-        excelFileName: '',
-        excelSheetName: '',
-        excelStartCol: 'A',
-        excelStartRow: 2,
-        excelNames: [],
-      };
-
-      let uidCounter = 0;
-      const nextUid = (prefix) => `${prefix}_${Date.now().toString(36)}_${++uidCounter}`;
-
-      // =========================================================================
-      // 3. Lazy Thumbnail Rendering Queue (Mobile Memory Safe)
-      // =========================================================================
-      const THUMBNAIL_SCALE = 0.4;
-      const MAX_CONCURRENT_RENDERS = 3;
-      let activeRenders = 0;
-      const renderQueue = [];
-      const queuedPageIds = new Set();
-
-      let thumbObserver = null;
-
-      function initObserver() {
-        if (thumbObserver) thumbObserver.disconnect();
-        thumbObserver = new IntersectionObserver(
-          (entries) => {
-            for (const entry of entries) {
-              if (!entry.isIntersecting) continue;
-              const pageId = entry.target.dataset.pageId;
-              if (!pageId) continue;
-              const pageObj = state.pages.find((p) => p.id === pageId);
-              if (pageObj && !pageObj.rendered && !queuedPageIds.has(pageId)) {
-                queuedPageIds.add(pageId);
-                renderQueue.push({ pageId, cardEl: entry.target });
-                pumpRenderQueue();
-              }
-            }
-          },
-          { rootMargin: '200px 0px', threshold: 0.01 }
-        );
-      }
-
-      function pumpRenderQueue() {
-        while (activeRenders < MAX_CONCURRENT_RENDERS && renderQueue.length > 0) {
-          const job = renderQueue.shift();
-          activeRenders++;
-          renderThumbnailForPage(job.pageId, job.cardEl)
-            .catch(() => {})
-            .finally(() => {
-              activeRenders--;
-              queuedPageIds.delete(job.pageId);
-              pumpRenderQueue();
-            });
-        }
-      }
-
-      async function renderThumbnailForPage(pageId, cardEl) {
-        const pageObj = state.pages.find((p) => p.id === pageId);
-        if (!pageObj || pageObj.rendered) return;
-        const source = state.sourceFiles.get(pageObj.fileId);
-        if (!source || !source.pdfJsDoc) return;
-
-        const canvas = cardEl.querySelector('canvas[data-thumb-canvas]');
-        const spinner = cardEl.querySelector('[data-thumb-spinner]');
-        if (!canvas) return;
-
-        try {
-          const pdfPage = await source.pdfJsDoc.getPage(pageObj.originalPageIndex + 1);
-          const viewport = pdfPage.getViewport({ scale: THUMBNAIL_SCALE });
-
-          canvas.width = Math.max(1, Math.floor(viewport.width));
-          canvas.height = Math.max(1, Math.floor(viewport.height));
-
-          const ctx = canvas.getContext('2d', { alpha: false });
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-          await pdfPage.render({ canvasContext: ctx, viewport }).promise;
-          pdfPage.cleanup();
-
-          pageObj.rendered = true;
-          canvas.classList.remove('opacity-0');
-          if (spinner) spinner.classList.add('hidden');
-          if (thumbObserver) thumbObserver.unobserve(cardEl);
-        } catch (err) {
-          if (spinner) {
-            spinner.innerHTML = '<span class="text-xs text-rose-500 font-medium">Preview error</span>';
-          }
-        }
-      }
-
-      // =========================================================================
-      // 4. DOM References
-      // =========================================================================
-      const dom = {
-        toastContainer: document.getElementById('toast-container'),
-        fileInput: document.getElementById('pdf-file-input'),
-        headerControls: document.getElementById('header-workspace-controls'),
-        statFiles: document.getElementById('stat-files'),
-        statPages: document.getElementById('stat-pages'),
-        btnHeaderAdd: document.getElementById('btn-header-add'),
-        btnHeaderMerge: document.getElementById('btn-header-merge'),
-        btnClearAll: document.getElementById('btn-clear-all'),
-
-        emptyState: document.getElementById('empty-state'),
-        dropzone: document.getElementById('dropzone'),
-        btnSelectFiles: document.getElementById('btn-select-files'),
-        btnLoadSample: document.getElementById('btn-load-sample'),
-
-        workspaceView: document.getElementById('workspace-view'),
-        workspaceDropStrip: document.getElementById('workspace-drop-strip'),
-        sourceFilesPills: document.getElementById('source-files-pills'),
-        selectionCountBadge: document.getElementById('selection-count-badge'),
-        btnSelectAll: document.getElementById('btn-select-all'),
-        btnDeselectAll: document.getElementById('btn-deselect-all'),
-        btnInvertSelection: document.getElementById('btn-invert-selection'),
-        btnDeleteSelected: document.getElementById('btn-delete-selected'),
-        pagesGrid: document.getElementById('pages-grid'),
-
-        exportPanel: document.getElementById('export-panel'),
-        inputFilePrefix: document.getElementById('input-file-prefix'),
-        prefixPreviewName: document.getElementById('prefix-preview-name'),
-        excelFileInput: document.getElementById('excel-file-input'),
-        btnUploadExcel: document.getElementById('btn-upload-excel'),
-        excelUploadBtnLabel: document.getElementById('excel-upload-btn-label'),
-        btnClearExcel: document.getElementById('btn-clear-excel'),
-        excelConfigPanel: document.getElementById('excel-config-panel'),
-        excelSheetRow: document.getElementById('excel-sheet-row'),
-        selectExcelSheet: document.getElementById('select-excel-sheet'),
-        inputExcelCol: document.getElementById('input-excel-col'),
-        inputExcelRow: document.getElementById('input-excel-row'),
-        excelStatusBox: document.getElementById('excel-status-box'),
-        excelCountSummary: document.getElementById('excel-count-summary'),
-        excelNamesPreview: document.getElementById('excel-names-preview'),
-        excelErrorMsg: document.getElementById('excel-error-msg'),
-        tabSplitInterval: document.getElementById('tab-split-interval'),
-        tabSplitExtract: document.getElementById('tab-split-extract'),
-        panelSplitInterval: document.getElementById('panel-split-interval'),
-        panelSplitExtract: document.getElementById('panel-split-extract'),
-        inputSplitInterval: document.getElementById('input-split-interval'),
-        btnIntervalDec: document.getElementById('btn-interval-dec'),
-        btnIntervalInc: document.getElementById('btn-interval-inc'),
-        intervalErrorMsg: document.getElementById('interval-error-msg'),
-        intervalPreviewText: document.getElementById('interval-preview-text'),
-        extractPreviewText: document.getElementById('extract-preview-text'),
-        btnRunSplit: document.getElementById('btn-run-split'),
-        btnRunSplitLabel: document.getElementById('btn-run-split-label'),
-
-        splitResultsContainer: document.getElementById('split-results-container'),
-        btnToggleSplitList: document.getElementById('btn-toggle-split-list'),
-        splitResultsSummary: document.getElementById('split-results-summary'),
-        splitResultsChevron: document.getElementById('split-results-chevron'),
-        btnRedownloadZip: document.getElementById('btn-redownload-zip'),
-        splitResultsList: document.getElementById('split-results-list'),
-
-        togglePageNumbers: document.getElementById('toggle-page-numbers'),
-        pageNumberOptions: document.getElementById('page-number-options'),
-        btnSidebarMerge: document.getElementById('btn-sidebar-merge'),
-        btnSidebarAdd: document.getElementById('btn-sidebar-add'),
-
-        mobileStickyBar: document.getElementById('mobile-sticky-bar'),
-        btnMobileMerge: document.getElementById('btn-mobile-merge'),
-        btnMobileSplit: document.getElementById('btn-mobile-split'),
-
-        confirmModal: document.getElementById('confirm-modal'),
-        btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
-        btnConfirmProceed: document.getElementById('btn-confirm-proceed'),
-
-        progressModal: document.getElementById('progress-modal'),
-        progressStatusText: document.getElementById('progress-status-text'),
-        progressPercent: document.getElementById('progress-percent'),
-        progressBarFill: document.getElementById('progress-bar-fill'),
-        progressSubtext: document.getElementById('progress-subtext'),
-      };
-
-      // =========================================================================
-      // 5. Toast Notification System (Non-Blocking, Zero alert())
-      // =========================================================================
-      function showToast(message, type = 'info', durationMs = 4200) {
-        const palette = {
-          success: 'bg-emerald-600 text-white border-emerald-700',
-          error: 'bg-rose-600 text-white border-rose-700',
-          warning: 'bg-amber-500 text-slate-950 border-amber-600',
-          info: 'bg-slate-900 text-white border-slate-800',
-        };
-        const classes = palette[type] || palette.info;
-
-        const toast = document.createElement('div');
-        toast.className = `toast-enter pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium ${classes}`;
-        toast.setAttribute('role', 'status');
-
-        const msgSpan = document.createElement('span');
-        msgSpan.textContent = message;
-        msgSpan.className = 'leading-snug break-words';
-
-        const closeBtn = document.createElement('button');
-        closeBtn.type = 'button';
-        closeBtn.setAttribute('aria-label', 'Dismiss notification');
-        closeBtn.className = 'touch-target -mr-2 -my-2 flex items-center justify-center rounded-lg opacity-80 hover:opacity-100 shrink-0';
-        closeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
-
-        const removeToast = () => {
-          toast.style.opacity = '0';
-          toast.style.transition = 'opacity 0.15s ease';
-          setTimeout(() => toast.remove(), 160);
-        };
-
-        closeBtn.addEventListener('click', removeToast);
-        toast.appendChild(msgSpan);
-        toast.appendChild(closeBtn);
-        dom.toastContainer.appendChild(toast);
-
-        if (durationMs > 0) {
-          setTimeout(removeToast, durationMs);
-        }
-      }
-
-      // =========================================================================
-      // 6. Progress Overlay Helpers
-      // =========================================================================
-      function showProgress(statusText, percent = 0, subtext = 'All processing happens locally on your device.') {
-        state.isBusy = true;
-        dom.progressStatusText.textContent = statusText;
-        const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-        dom.progressPercent.textContent = `${clamped}%`;
-        dom.progressBarFill.style.width = `${clamped}%`;
-        dom.progressSubtext.textContent = subtext;
-        dom.progressModal.classList.remove('hidden');
-      }
-
-      function updateProgress(statusText, percent, subtext) {
-        dom.progressStatusText.textContent = statusText;
-        const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-        dom.progressPercent.textContent = `${clamped}%`;
-        dom.progressBarFill.style.width = `${clamped}%`;
-        if (subtext !== undefined) dom.progressSubtext.textContent = subtext;
-      }
-
-      function hideProgress() {
-        state.isBusy = false;
-        dom.progressModal.classList.add('hidden');
-      }
-
-      const yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-      // =========================================================================
-      // 7. Utility Functions (Sanitization, Formatting)
-      // =========================================================================
-      function sanitizeFilePrefix(raw) {
-        const cleaned = (raw || '')
-          .replace(/\.pdf$/i, '')
-          .replace(/[^a-zA-Z0-9_\-\s]/g, '')
-          .trim()
-          .replace(/\s+/g, '_')
-          .slice(0, 60);
-        return cleaned || 'Document';
-      }
-
-      function sanitizeExcelPdfName(raw) {
-        const cleaned = String(raw == null ? '' : raw)
-          .replace(/\.pdf$/i, '')
-          .replace(/[\/\\:*?"<>|\r\n\t]+/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 120);
-        return cleaned;
-      }
-
-      function parseExcelColumnInput(raw) {
-        const val = String(raw || '').trim().toUpperCase();
-        if (!val) return null;
-        if (/^\d+$/.test(val)) {
-          const num = parseInt(val, 10);
-          return num >= 1 && num <= 16384 ? num - 1 : null;
-        }
-        if (/^[A-Z]{1,3}$/.test(val)) {
-          let colIndex = 0;
-          for (let i = 0; i < val.length; i++) {
-            colIndex = colIndex * 26 + (val.charCodeAt(i) - 64);
-          }
-          return colIndex >= 1 && colIndex <= 16384 ? colIndex - 1 : null;
-        }
-        return null;
-      }
-
-      function colIndexToLetter(colIdx) {
-        let n = colIdx + 1;
-        let letters = '';
-        while (n > 0) {
-          const rem = (n - 1) % 26;
-          letters = String.fromCharCode(65 + rem) + letters;
-          n = Math.floor((n - 1) / 26);
-        }
-        return letters || 'A';
-      }
-
-      function makeUniquePdfFilename(baseName, usedLowerSet) {
-        let candidate = `${baseName}.pdf`;
-        let counter = 2;
-        while (usedLowerSet.has(candidate.toLowerCase())) {
-          candidate = `${baseName}_${counter}.pdf`;
-          counter++;
-        }
-        usedLowerSet.add(candidate.toLowerCase());
-        return candidate;
-      }
-
-      function extractNamesFromExcel() {
-        state.excelNames = [];
-        if (!state.excelWorkbook || !state.excelSheetName) {
-          dom.excelConfigPanel.classList.add('hidden');
-          dom.btnClearExcel.classList.add('hidden');
-          dom.excelUploadBtnLabel.textContent = 'Upload Excel / CSV Name List';
-          updateSplitPreviews();
-          return;
-        }
-
-        const colIdx = parseExcelColumnInput(dom.inputExcelCol.value);
-        const startRow = parseInt(dom.inputExcelRow.value, 10);
-
-        if (colIdx === null) {
-          dom.excelErrorMsg.textContent = 'Enter a valid column letter (e.g. A, B) or number (e.g. 1, 2).';
-          dom.excelErrorMsg.classList.remove('hidden');
-          dom.excelStatusBox.classList.add('hidden');
-          updateSplitPreviews();
-          return;
-        }
-        if (!Number.isInteger(startRow) || startRow < 1) {
-          dom.excelErrorMsg.textContent = 'Enter a valid start row number (1 or greater).';
-          dom.excelErrorMsg.classList.remove('hidden');
-          dom.excelStatusBox.classList.add('hidden');
-          updateSplitPreviews();
-          return;
-        }
-
-        dom.excelErrorMsg.classList.add('hidden');
-        dom.excelStatusBox.classList.remove('hidden');
-        state.excelStartCol = colIndexToLetter(colIdx);
-        state.excelStartRow = startRow;
-
-        const sheet = state.excelWorkbook.Sheets[state.excelSheetName];
-        if (!sheet || !sheet['!ref']) {
-          dom.excelCountSummary.textContent = 'Selected sheet is empty.';
-          dom.excelNamesPreview.innerHTML = '';
-          updateSplitPreviews();
-          return;
-        }
-
-        const range = window.XLSX.utils.decode_range(sheet['!ref']);
-        const names = [];
-        const startRowIdx = startRow - 1;
-
-        for (let r = startRowIdx; r <= range.e.r; r++) {
-          const addr = window.XLSX.utils.encode_cell({ c: colIdx, r });
-          const cell = sheet[addr];
-          const rawVal = cell ? (cell.w !== undefined ? cell.w : cell.v) : '';
-          const cleaned = sanitizeExcelPdfName(rawVal);
-          if (cleaned) {
-            names.push(cleaned);
-          }
-        }
-
-        state.excelNames = names;
-        const cellRef = `${state.excelStartCol}${startRow}`;
-        dom.excelCountSummary.textContent = names.length > 0
-          ? `Found ${names.length} ${names.length === 1 ? 'name' : 'names'} starting at ${cellRef}`
-          : `No non-empty cells found starting at ${cellRef}`;
-
-        dom.excelNamesPreview.innerHTML = '';
-        const previewUsed = new Set();
-        names.slice(0, 3).forEach((name, idx) => {
-          const li = document.createElement('li');
-          li.className = 'truncate';
-          li.textContent = `${idx + 1}. ${makeUniquePdfFilename(name, previewUsed)}`;
-          dom.excelNamesPreview.appendChild(li);
-        });
-        if (names.length > 3) {
-          const more = document.createElement('li');
-          more.className = 'text-emerald-700/80 font-medium';
-          more.textContent = `+ ${names.length - 3} more...`;
-          dom.excelNamesPreview.appendChild(more);
-        }
-
-        updateSplitPreviews();
-      }
-
-      async function handleExcelFile(file) {
-        if (!file) return;
-        if (!window.XLSX) {
-          showToast('Excel parser library is still loading. Please retry in a moment.', 'error');
-          return;
-        }
-
-        const isValidExt = /\.(xlsx|xls|csv)$/i.test(file.name);
-        if (!isValidExt) {
-          showToast(`"${file.name}" is not a supported spreadsheet (.xlsx, .xls, or .csv).`, 'error');
-          return;
-        }
-
-        try {
-          const buffer = await file.arrayBuffer();
-          const workbook = window.XLSX.read(buffer, { type: 'array' });
-          if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
-            showToast(`"${file.name}" contains no readable sheets.`, 'error');
-            return;
-          }
-
-          state.excelWorkbook = workbook;
-          state.excelFileName = file.name;
-          state.excelSheetName = workbook.SheetNames[0];
-
-          dom.selectExcelSheet.innerHTML = '';
-          workbook.SheetNames.forEach((name) => {
-            const opt = document.createElement('option');
-            opt.value = name;
-            opt.textContent = name;
-            dom.selectExcelSheet.appendChild(opt);
-          });
-          dom.excelSheetRow.classList.toggle('hidden', workbook.SheetNames.length <= 1);
-
-          dom.excelUploadBtnLabel.textContent = file.name;
-          dom.btnClearExcel.classList.remove('hidden');
-          dom.excelConfigPanel.classList.remove('hidden');
-
-          extractNamesFromExcel();
-          showToast(`Loaded "${file.name}" (${state.excelNames.length} names from ${state.excelStartCol}${state.excelStartRow}).`, 'success');
-        } catch (err) {
-          showToast(`Could not parse "${file.name}". Please upload a valid Excel or CSV file.`, 'error');
-        }
-      }
-
-      function clearExcelData(silent = false) {
-        state.excelWorkbook = null;
-        state.excelFileName = '';
-        state.excelSheetName = '';
-        state.excelNames = [];
-        dom.excelFileInput.value = '';
-        dom.excelConfigPanel.classList.add('hidden');
-        dom.btnClearExcel.classList.add('hidden');
-        dom.excelUploadBtnLabel.textContent = 'Upload Excel / CSV Name List';
-        dom.excelNamesPreview.innerHTML = '';
-        updateSplitPreviews();
-        if (!silent) {
-          showToast('Excel name list removed. Reverted to prefix naming.', 'info', 2800);
-        }
-      }
-
-      function padIndex(num, total) {
-        const width = Math.max(2, String(total).length);
-        return String(num).padStart(width, '0');
-      }
-
-      function formatBytes(bytes) {
-        if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-        if (bytes < 1024) return `${bytes} B`;
-        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-      }
-
-      function getThumbTransform(rotation) {
-        const norm = ((rotation % 360) + 360) % 360;
-        if (norm === 90 || norm === 270) {
-          return `rotate(${norm}deg) scale(0.74)`;
-        }
-        return `rotate(${norm}deg)`;
-      }
-
-      // =========================================================================
-      // 8. File Ingestion & Validation
-      // =========================================================================
-      async function handleFiles(fileList) {
-        if (!fileList || fileList.length === 0) return;
-        if (!window.pdfjsLib || !window.PDFLib) {
-          showToast('PDF libraries are still loading. Please check your internet connection and retry.', 'error');
-          return;
-        }
-
-        const files = Array.from(fileList);
-        let addedFilesCount = 0;
-        let addedPagesCount = 0;
-
-        showProgress('Loading PDF files...', 5, `Reading ${files.length} file${files.length > 1 ? 's' : ''} locally...`);
-
-        for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          const pct = Math.round(((i + 0.5) / files.length) * 90);
-          updateProgress(`Loading "${file.name}" (${i + 1}/${files.length})...`, pct);
-          await yieldToMain();
-
-          const isPdfExt = /\.pdf$/i.test(file.name);
-          const isPdfMime = file.type === 'application/pdf';
-          if (!isPdfExt && !isPdfMime) {
-            showToast(`Skipped "${file.name}": only PDF files are supported.`, 'error');
-            continue;
-          }
-
-          try {
-            const arrayBuffer = await file.arrayBuffer();
-            if (!arrayBuffer || arrayBuffer.byteLength === 0) {
-              showToast(`"${file.name}" is empty and could not be loaded.`, 'error');
-              continue;
-            }
-
-            // Quick header check (%PDF-)
-            const headerBytes = new Uint8Array(arrayBuffer, 0, Math.min(1024, arrayBuffer.byteLength));
-            const headerStr = String.fromCharCode(...headerBytes);
-            if (!headerStr.includes('%PDF-')) {
-              showToast(`"${file.name}" does not appear to be a valid PDF file.`, 'error');
-              continue;
-            }
-
-            // Validate with pdf-lib first (catches encrypted / corrupted structure)
-            try {
-              await window.PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: false });
-            } catch (libErr) {
-              const msg = String(libErr && libErr.message ? libErr.message : libErr).toLowerCase();
-              if (msg.includes('encrypt') || msg.includes('password')) {
-                showToast(`"${file.name}" is password-protected or encrypted and cannot be edited.`, 'error', 5500);
-              } else {
-                showToast(`"${file.name}" appears corrupted or unsupported.`, 'error', 5000);
-              }
-              continue;
-            }
-
-            // Load into pdf.js using an isolated copy so sourceFiles.arrayBuffer never detaches
-            let pdfJsDoc;
-            try {
-              const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer.slice(0) });
-              pdfJsDoc = await loadingTask.promise;
-            } catch (pdfJsErr) {
-              if (pdfJsErr && pdfJsErr.name === 'PasswordException') {
-                showToast(`"${file.name}" requires a password and cannot be opened.`, 'error', 5500);
-              } else {
-                showToast(`Could not render "${file.name}": file may be damaged.`, 'error', 5000);
-              }
-              continue;
-            }
-
-            const numPages = pdfJsDoc.numPages;
-            if (!numPages || numPages < 1) {
-              pdfJsDoc.destroy();
-              showToast(`"${file.name}" contains no pages.`, 'warning');
-              continue;
-            }
-
-            const fileId = nextUid('file');
-            const colorClass = FILE_BADGE_COLORS[state.sourceFiles.size % FILE_BADGE_COLORS.length];
-
-            state.sourceFiles.set(fileId, {
-              id: fileId,
-              name: file.name,
-              arrayBuffer,
-              pdfJsDoc,
-              colorClass,
-            });
-
-            if (!state.prefixTouchedByUser && state.pages.length === 0) {
-              state.filePrefix = sanitizeFilePrefix(file.name);
-              dom.inputFilePrefix.value = state.filePrefix;
-            }
-
-            for (let p = 0; p < numPages; p++) {
-              state.pages.push({
-                id: nextUid('page'),
-                fileId,
-                originalPageIndex: p,
-                rotation: 0,
-                selected: false,
-                rendered: false,
-              });
-            }
-
-            addedFilesCount++;
-            addedPagesCount += numPages;
-          } catch (unexpectedErr) {
-            showToast(`Failed to read "${file.name}". Please try another file.`, 'error');
-          }
-        }
-
-        hideProgress();
-
-        if (addedFilesCount > 0) {
-          clearLastSplitResults();
-          renderWorkspace();
-          showToast(
-            `Added ${addedFilesCount} file${addedFilesCount > 1 ? 's' : ''} (${addedPagesCount} page${addedPagesCount > 1 ? 's' : ''}).`,
-            'success'
-          );
-        }
-      }
-
-      // Built-in Sample PDF generator (uses pdf-lib locally so users can test immediately)
-      async function loadSamplePdf() {
-        if (!window.PDFLib || !window.pdfjsLib) {
-          showToast('PDF libraries are still loading. Please try again in a moment.', 'warning');
-          return;
-        }
-        try {
-          showProgress('Creating sample 6-page PDF...', 30, 'Generating vector pages locally...');
-          const doc = await window.PDFLib.PDFDocument.create();
-          const fontBold = await doc.embedFont(window.PDFLib.StandardFonts.HelveticaBold);
-          const fontReg = await doc.embedFont(window.PDFLib.StandardFonts.Helvetica);
-
-          const accentColors = [
-            window.PDFLib.rgb(0.31, 0.27, 0.90),
-            window.PDFLib.rgb(0.06, 0.62, 0.45),
-            window.PDFLib.rgb(0.85, 0.47, 0.02),
-            window.PDFLib.rgb(0.88, 0.11, 0.28),
-            window.PDFLib.rgb(0.01, 0.52, 0.78),
-            window.PDFLib.rgb(0.49, 0.23, 0.93),
-          ];
-          const titles = [
-            'Project Overview',
-            'Architecture Notes',
-            'Quarterly Metrics',
-            'Design Guidelines',
-            'Release Checklist',
-            'Appendix & Summary',
-          ];
-
-          for (let i = 0; i < 6; i++) {
-            const page = doc.addPage([595, 842]); // A4
-            const accent = accentColors[i];
-            page.drawRectangle({ x: 0, y: 740, width: 595, height: 102, color: accent });
-            page.drawText(`Sample Brochure — Section ${i + 1}`, {
-              x: 48, y: 786, size: 22, font: fontBold, color: window.PDFLib.rgb(1, 1, 1)
-            });
-            page.drawText(titles[i], {
-              x: 48, y: 758, size: 13, font: fontReg, color: window.PDFLib.rgb(0.92, 0.94, 1)
-            });
-
-            page.drawText(`Original Page ${i + 1}`, {
-              x: 48, y: 675, size: 18, font: fontBold, color: window.PDFLib.rgb(0.12, 0.16, 0.24)
-            });
-            page.drawText(
-              'Use the toolbar below this thumbnail to rotate, reorder, select, or delete this page.',
-              { x: 48, y: 645, size: 12, font: fontReg, color: window.PDFLib.rgb(0.35, 0.4, 0.48) }
-            );
-
-            // Clean decorative vector blocks
-            page.drawRectangle({
-              x: 48, y: 420, width: 499, height: 180,
-              color: window.PDFLib.rgb(0.96, 0.97, 0.99),
-              borderColor: accent, borderWidth: 1.5
-            });
-            page.drawText(`0${i + 1}`, {
-              x: 245, y: 485, size: 78, font: fontBold, color: accent
-            });
-          }
-
-          const pdfBytes = await doc.save();
-          const sampleFile = new File([pdfBytes], 'Brochure_Sample.pdf', { type: 'application/pdf' });
-          hideProgress();
-          await handleFiles([sampleFile]);
-        } catch (err) {
-          hideProgress();
-          showToast('Could not generate sample PDF.', 'error');
-        }
-      }
-
-      // =========================================================================
-      // 9. Workspace Rendering & State Sync
-      // =========================================================================
-      function pruneUnusedSourceFiles() {
-        const usedIds = new Set(state.pages.map((p) => p.fileId));
-        for (const [fileId, source] of state.sourceFiles.entries()) {
-          if (!usedIds.has(fileId)) {
-            if (source.pdfJsDoc && typeof source.pdfJsDoc.destroy === 'function') {
-              source.pdfJsDoc.destroy();
-            }
-            state.sourceFiles.delete(fileId);
-          }
-        }
-      }
-
-      function clearLastSplitResults() {
-        state.lastSplitResults = [];
-        state.lastZipBlob = null;
-        state.lastZipFilename = '';
-        dom.splitResultsContainer.classList.add('hidden');
-        dom.splitResultsList.innerHTML = '';
-      }
-
-      function renderWorkspace() {
-        pruneUnusedSourceFiles();
-        const hasPages = state.pages.length > 0;
-
-        dom.emptyState.classList.toggle('hidden', hasPages);
-        dom.workspaceView.classList.toggle('hidden', !hasPages);
-        dom.headerControls.classList.toggle('hidden', !hasPages);
-        dom.headerControls.classList.toggle('flex', hasPages);
-        dom.mobileStickyBar.classList.toggle('hidden', !hasPages);
-
-        if (!hasPages) {
-          renderQueue.length = 0;
-          queuedPageIds.clear();
-          dom.pagesGrid.innerHTML = '';
-          return;
-        }
-
-        // Update header stats
-        const fileCount = state.sourceFiles.size;
-        const pageCount = state.pages.length;
-        dom.statFiles.textContent = `${fileCount} ${fileCount === 1 ? 'file' : 'files'}`;
-        dom.statPages.textContent = `${pageCount} ${pageCount === 1 ? 'page' : 'pages'}`;
-
-        // Render source file pills
-        dom.sourceFilesPills.innerHTML = '';
-        for (const source of state.sourceFiles.values()) {
-          const pill = document.createElement('span');
-          pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium max-w-[180px]';
-          pill.title = source.name;
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${source.colorClass}"></span><span class="truncate"></span>`;
-          pill.querySelector('span.truncate').textContent = source.name;
-          dom.sourceFilesPills.appendChild(pill);
-        }
-
-        // Reconcile page cards without throwing away already-rendered canvases
-        const existingCardMap = new Map();
-        for (const child of Array.from(dom.pagesGrid.children)) {
-          existingCardMap.set(child.dataset.pageId, child);
-        }
-
-        const fragment = document.createDocumentFragment();
-        const activeIds = new Set();
-
-        state.pages.forEach((pageObj, index) => {
-          activeIds.add(pageObj.id);
-          let card = existingCardMap.get(pageObj.id);
-
-          if (!card) {
-            card = createPageCardElement(pageObj);
-            if (thumbObserver && !pageObj.rendered) {
-              thumbObserver.observe(card);
-            }
-          }
-
-          updatePageCardElement(card, pageObj, index, state.pages.length);
-          fragment.appendChild(card);
-        });
-
-        // Clean up observer for removed cards
-        for (const [oldId, oldEl] of existingCardMap.entries()) {
-          if (!activeIds.has(oldId) && thumbObserver) {
-            thumbObserver.unobserve(oldEl);
-          }
-        }
-
-        dom.pagesGrid.innerHTML = '';
-        dom.pagesGrid.appendChild(fragment);
-
-        updateSelectionUI();
-        updateSplitPreviews();
-      }
-
-      function createPageCardElement(pageObj) {
-        const source = state.sourceFiles.get(pageObj.fileId);
-        const colorClass = source ? source.colorClass : 'bg-slate-400';
-        const sourceName = source ? source.name : 'PDF';
-
-        const card = document.createElement('article');
-        card.dataset.pageId = pageObj.id;
-        card.className = 'bg-white rounded-2xl border-2 border-slate-200 shadow-xs overflow-hidden flex flex-col transition-all';
-
-        card.innerHTML = `
-          <!-- Card Top Header: Checkbox + Page Number + File Dot -->
-          <div class="flex items-center justify-between gap-1 px-2 py-1 border-b border-slate-100 bg-slate-50/70">
-            <label class="touch-target flex items-center gap-1.5 pl-1 pr-2 cursor-pointer select-none">
-              <input type="checkbox" data-action="toggle-select"
-                     class="w-5 h-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer" />
-              <span data-page-num class="text-xs font-bold text-slate-800 tabular-nums">#1</span>
-            </label>
-            <div class="flex items-center gap-1.5 min-w-0 pr-1.5" title="">
-              <span class="w-2 h-2 rounded-full shrink-0 ${colorClass}"></span>
-              <span data-source-name class="text-[11px] font-medium text-slate-500 truncate max-w-[90px] sm:max-w-[110px]"></span>
-            </div>
-          </div>
-
-          <!-- Thumbnail Stage -->
-          <div data-action="toggle-select-stage" class="thumb-stage relative aspect-[3/4] w-full flex items-center justify-center overflow-hidden p-2.5 cursor-pointer">
-            <div data-thumb-spinner class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-slate-400">
-              <svg class="w-5 h-5 animate-spin text-brand-500" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-              </svg>
-              <span class="text-[11px] font-medium">Rendering...</span>
-            </div>
-            <canvas data-thumb-canvas class="thumb-canvas opacity-0 max-w-full max-h-full shadow-sm rounded-xs bg-white"></canvas>
-            <span data-rotation-badge class="hidden absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-semibold tabular-nums"></span>
-          </div>
-
-          <!-- Touch-Friendly Action Controls (44px min height) -->
-          <div class="grid grid-cols-4 border-t border-slate-100 divide-x divide-slate-100 bg-white">
-            <button type="button" data-action="move-left" title="Move Left" aria-label="Move page left"
-                    class="touch-target flex items-center justify-center text-slate-600 hover:bg-slate-50 hover:text-brand-600 disabled:opacity-30 disabled:pointer-events-none transition-colors">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <button type="button" data-action="rotate" title="Rotate 90° Clockwise" aria-label="Rotate 90 degrees clockwise"
-                    class="touch-target flex items-center justify-center text-slate-600 hover:bg-slate-50 hover:text-brand-600 transition-colors">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            </button>
-            <button type="button" data-action="move-right" title="Move Right" aria-label="Move page right"
-                    class="touch-target flex items-center justify-center text-slate-600 hover:bg-slate-50 hover:text-brand-600 disabled:opacity-30 disabled:pointer-events-none transition-colors">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
-            <button type="button" data-action="delete" title="Delete Page" aria-label="Delete page"
-                    class="touch-target flex items-center justify-center text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </button>
-          </div>
-        `;
-
-        const nameEl = card.querySelector('[data-source-name]');
-        nameEl.textContent = sourceName;
-        nameEl.parentElement.title = `${sourceName} (Orig. p.${pageObj.originalPageIndex + 1})`;
-
-        return card;
-      }
-
-      function updatePageCardElement(card, pageObj, index, totalPages) {
-        const checkbox = card.querySelector('input[data-action="toggle-select"]');
-        const pageNumEl = card.querySelector('[data-page-num]');
-        const canvas = card.querySelector('canvas[data-thumb-canvas]');
-        const rotBadge = card.querySelector('[data-rotation-badge]');
-        const btnLeft = card.querySelector('button[data-action="move-left"]');
-        const btnRight = card.querySelector('button[data-action="move-right"]');
-
-        checkbox.checked = pageObj.selected;
-        pageNumEl.textContent = `#${index + 1}`;
-        canvas.style.transform = getThumbTransform(pageObj.rotation);
-
-        if (pageObj.rotation !== 0) {
-          rotBadge.textContent = `${pageObj.rotation}°`;
-          rotBadge.classList.remove('hidden');
-        } else {
-          rotBadge.classList.add('hidden');
-        }
-
-        btnLeft.disabled = index === 0;
-        btnRight.disabled = index === totalPages - 1;
-
-        card.classList.toggle('border-brand-500', pageObj.selected);
-        card.classList.toggle('ring-2', pageObj.selected);
-        card.classList.toggle('ring-brand-200', pageObj.selected);
-        card.classList.toggle('border-slate-200', !pageObj.selected);
-      }
-
-      function updateSelectionUI() {
-        const selectedCount = state.pages.filter((p) => p.selected).length;
-        dom.selectionCountBadge.textContent = `${selectedCount} selected`;
-        dom.selectionCountBadge.classList.toggle('bg-brand-100', selectedCount > 0);
-        dom.selectionCountBadge.classList.toggle('text-brand-800', selectedCount > 0);
-        dom.selectionCountBadge.classList.toggle('bg-slate-100', selectedCount === 0);
-        dom.selectionCountBadge.classList.toggle('text-slate-700', selectedCount === 0);
-        dom.btnDeleteSelected.disabled = selectedCount === 0;
-      }
-
-      // =========================================================================
-      // 10. Smart Split Preview & Validation
-      // =========================================================================
-      function updateSplitPreviews() {
-        const totalPages = state.pages.length;
-        const prefix = sanitizeFilePrefix(dom.inputFilePrefix.value);
-        state.filePrefix = prefix;
-
-        dom.inputSplitInterval.max = String(Math.max(1, totalPages));
-
-        // Option A: Split by Interval
-        const rawInterval = parseInt(dom.inputSplitInterval.value, 10);
-        const isIntervalValid = Number.isInteger(rawInterval) && rawInterval >= 1 && rawInterval <= totalPages;
-
-        if (totalPages === 0) {
-          dom.intervalErrorMsg.classList.add('hidden');
-          dom.intervalPreviewText.textContent = 'Add pages to preview split count';
-        } else if (!isIntervalValid) {
-          dom.intervalErrorMsg.textContent = `Enter a number between 1 and ${totalPages}.`;
-          dom.intervalErrorMsg.classList.remove('hidden');
-          dom.intervalPreviewText.textContent = 'Invalid interval';
-        } else {
-          dom.intervalErrorMsg.classList.add('hidden');
-          state.splitInterval = rawInterval;
-          const numFiles = Math.ceil(totalPages / rawInterval);
-          const firstEnd = Math.min(rawInterval, totalPages);
-          const rangeStr = firstEnd === 1 ? 'p1' : `p1-${firstEnd}`;
-          dom.intervalPreviewText.textContent = `Will generate ${numFiles} PDF ${numFiles === 1 ? 'file' : 'files'}`;
-          if (state.splitMode === 'interval') {
-            if (state.excelNames.length > 0) {
-              const extraNote = state.excelNames.length < numFiles
-                ? ` (+${numFiles - state.excelNames.length} fallback)`
-                : '';
-              dom.prefixPreviewName.textContent = `Excel 1st: ${state.excelNames[0]}.pdf${extraNote}`;
-            } else {
-              dom.prefixPreviewName.textContent = `Example: ${prefix}_${padIndex(1, numFiles)}_${rangeStr}.pdf`;
-            }
-            dom.btnRunSplitLabel.textContent = numFiles > 1 ? `Split & Download ZIP (${numFiles})` : 'Export Split PDF';
-          }
-        }
-
-        // Option B: Extract Selected
-        const selectedPages = state.pages
-          .map((p, idx) => ({ page: p, seqNum: idx + 1 }))
-          .filter((item) => item.page.selected);
-        const selCount = selectedPages.length;
-
-        if (selCount === 0) {
-          dom.extractPreviewText.textContent = 'Check one or more pages in the grid to extract';
-          if (state.splitMode === 'extract') {
-            dom.prefixPreviewName.textContent = `Example: ${prefix}_selected.pdf`;
-            dom.btnRunSplitLabel.textContent = 'Extract Selected Pages';
-          }
-        } else if (state.extractMode === 'combined') {
-          dom.extractPreviewText.textContent = `Will generate 1 combined PDF (${selCount} ${selCount === 1 ? 'page' : 'pages'})`;
-          if (state.splitMode === 'extract') {
-            dom.prefixPreviewName.textContent = state.excelNames.length > 0
-              ? `Excel Name: ${state.excelNames[0]}.pdf`
-              : `Example: ${prefix}_extracted_${selCount}p.pdf`;
-            dom.btnRunSplitLabel.textContent = 'Download Combined PDF';
-          }
-        } else {
-          dom.extractPreviewText.textContent = `Will generate ${selCount} individual PDF ${selCount === 1 ? 'file' : 'files'}`;
-          if (state.splitMode === 'extract') {
-            const firstSeq = selectedPages[0].seqNum;
-            if (state.excelNames.length > 0) {
-              const extraNote = state.excelNames.length < selCount
-                ? ` (+${selCount - state.excelNames.length} fallback)`
-                : '';
-              dom.prefixPreviewName.textContent = `Excel 1st: ${state.excelNames[0]}.pdf${extraNote}`;
-            } else {
-              dom.prefixPreviewName.textContent = `Example: ${prefix}_${padIndex(1, selCount)}_p${firstSeq}.pdf`;
-            }
-            dom.btnRunSplitLabel.textContent = selCount > 1 ? `Extract & Download ZIP (${selCount})` : 'Download Extracted PDF';
-          }
-        }
-      }
-
-      // =========================================================================
-      // 11. Lossless PDF Generation Engine (pdf-lib + JSZip + FileSaver)
-      // =========================================================================
-      async function loadSourcePdfLibCache(pageItems) {
-        const cache = new Map();
-        const uniqueFileIds = [...new Set(pageItems.map((p) => p.fileId))];
-        for (const fileId of uniqueFileIds) {
-          const source = state.sourceFiles.get(fileId);
-          if (!source) continue;
-          const pdfDoc = await window.PDFLib.PDFDocument.load(source.arrayBuffer);
-          cache.set(fileId, pdfDoc);
-        }
-        return cache;
-      }
-
-      async function buildPdfBlobFromPageItems(pageItems, sourceCache, numberingConfig) {
-        const outDoc = await window.PDFLib.PDFDocument.create();
-        let font = null;
-        if (numberingConfig && numberingConfig.enabled) {
-          font = await outDoc.embedFont(window.PDFLib.StandardFonts.Helvetica);
-        }
-
-        for (let i = 0; i < pageItems.length; i++) {
-          const item = pageItems[i];
-          const srcDoc = sourceCache.get(item.fileId);
-          if (!srcDoc) continue;
-
-          const [copiedPage] = await outDoc.copyPages(srcDoc, [item.originalPageIndex]);
-
-          // Apply rotation losslessly while respecting inherent page rotation
-          if (item.rotation !== 0) {
-            const currentAngle = copiedPage.getRotation().angle || 0;
-            const finalAngle = (currentAngle + item.rotation) % 360;
-            copiedPage.setRotation(window.PDFLib.degrees(finalAngle));
-          }
-
-          outDoc.addPage(copiedPage);
-
-          // Stamp centered footer page number if enabled
-          if (numberingConfig && numberingConfig.enabled && font) {
-            const pageNum = numberingConfig.startNumber + i;
-            const totalNum = numberingConfig.totalNumber;
-            const label = `Page ${pageNum} of ${totalNum}`;
-            const fontSize = 10;
-            const textWidth = font.widthOfTextAtSize(label, fontSize);
-            const { width } = copiedPage.getSize();
-            const x = Math.max(16, (width - textWidth) / 2);
-            const y = 18;
-
-            copiedPage.drawText(label, {
-              x,
-              y,
-              size: fontSize,
-              font,
-              color: window.PDFLib.rgb(0.24, 0.27, 0.34),
-            });
-          }
-        }
-
-        const bytes = await outDoc.save();
-        return new Blob([bytes], { type: 'application/pdf' });
-      }
-
-      async function exportMergedPdf() {
-        if (state.isBusy) return;
-        if (state.pages.length === 0) {
-          showToast('Add at least one PDF before exporting.', 'warning');
-          return;
-        }
-
-        try {
-          showProgress('Preparing merged PDF...', 15, `Loading ${state.sourceFiles.size} source file(s)...`);
-          await yieldToMain();
-
-          const sourceCache = await loadSourcePdfLibCache(state.pages);
-          updateProgress(`Copying ${state.pages.length} pages losslessly...`, 55);
-          await yieldToMain();
-
-          const blob = await buildPdfBlobFromPageItems(state.pages, sourceCache, {
-            enabled: state.addPageNumbers,
-            startNumber: 1,
-            totalNumber: state.pages.length,
-          });
-
-          updateProgress('Finalizing download...', 95);
-          await yieldToMain();
-
-          const prefix = sanitizeFilePrefix(dom.inputFilePrefix.value);
-          const filename = `${prefix}_merged.pdf`;
-          window.saveAs(blob, filename);
-
-          hideProgress();
-          showToast(`Downloaded "${filename}" (${formatBytes(blob.size)}).`, 'success');
-        } catch (err) {
-          hideProgress();
-          showToast('Failed to export merged PDF. Please check your source files and retry.', 'error');
-        }
-      }
-
-      async function runSmartSplit() {
-        if (state.isBusy) return;
-        if (state.pages.length === 0) {
-          showToast('Add at least one PDF before splitting.', 'warning');
-          return;
-        }
-
-        const prefix = sanitizeFilePrefix(dom.inputFilePrefix.value);
-        const chunks = []; // Array of { filename, rangeLabel, items, startNum, totalNum }
-        const usedFilenames = new Set();
-
-        const resolveChunkFilename = (index, fallbackBase) => {
-          const excelName = state.excelNames[index];
-          const base = excelName ? excelName : fallbackBase;
-          return makeUniquePdfFilename(base, usedFilenames);
-        };
-
-        if (state.splitMode === 'interval') {
-          const interval = parseInt(dom.inputSplitInterval.value, 10);
-          if (!Number.isInteger(interval) || interval < 1 || interval > state.pages.length) {
-            showToast(`Please enter a valid split interval between 1 and ${state.pages.length}.`, 'warning');
-            dom.inputSplitInterval.focus();
-            return;
-          }
-
-          const totalChunks = Math.ceil(state.pages.length / interval);
-          for (let c = 0; c < totalChunks; c++) {
-            const startIdx = c * interval;
-            const endIdx = Math.min(startIdx + interval, state.pages.length);
-            const slice = state.pages.slice(startIdx, endIdx);
-            const pStart = startIdx + 1;
-            const pEnd = endIdx;
-            const rangeLabel = pStart === pEnd ? `p${pStart}` : `p${pStart}-${pEnd}`;
-            const fallbackBase = `${prefix}_${padIndex(c + 1, totalChunks)}_${rangeLabel}`;
-            const filename = resolveChunkFilename(c, fallbackBase);
-
-            chunks.push({
-              filename,
-              rangeLabel,
-              items: slice,
-              startNum: state.resetNumberingPerSplit ? 1 : pStart,
-              totalNum: state.resetNumberingPerSplit ? slice.length : state.pages.length,
-            });
-          }
-        } else {
-          // Extract Selected
-          const selectedEntries = state.pages
-            .map((p, idx) => ({ page: p, seqNum: idx + 1 }))
-            .filter((entry) => entry.page.selected);
-
-          if (selectedEntries.length === 0) {
-            showToast('Select at least one page in the grid to extract.', 'warning');
-            return;
-          }
-
-          if (state.extractMode === 'combined') {
-            const items = selectedEntries.map((e) => e.page);
-            const fallbackBase = `${prefix}_extracted_${items.length}p`;
-            const filename = resolveChunkFilename(0, fallbackBase);
-            chunks.push({
-              filename,
-              rangeLabel: `${items.length} selected ${items.length === 1 ? 'page' : 'pages'}`,
-              items,
-              startNum: 1,
-              totalNum: items.length,
-            });
-          } else {
-            const totalChunks = selectedEntries.length;
-            selectedEntries.forEach((entry, idx) => {
-              const rangeLabel = `p${entry.seqNum}`;
-              const fallbackBase = `${prefix}_${padIndex(idx + 1, totalChunks)}_${rangeLabel}`;
-              const filename = resolveChunkFilename(idx, fallbackBase);
-              chunks.push({
-                filename,
-                rangeLabel,
-                items: [entry.page],
-                startNum: state.resetNumberingPerSplit ? 1 : idx + 1,
-                totalNum: state.resetNumberingPerSplit ? 1 : totalChunks,
-              });
-            });
-          }
-        }
-
-        try {
-          const allReferencedPages = chunks.flatMap((c) => c.items);
-          showProgress('Loading source PDFs...', 8, 'Preparing lossless page copier...');
-          await yieldToMain();
-
-          const sourceCache = await loadSourcePdfLibCache(allReferencedPages);
-          const generated = [];
-
-          for (let i = 0; i < chunks.length; i++) {
-            const chunk = chunks[i];
-            const pct = 10 + Math.round(((i + 1) / chunks.length) * 70);
-            updateProgress(
-              `Generating PDF ${i + 1} of ${chunks.length}...`,
-              pct,
-              chunk.filename
-            );
-            await yieldToMain();
-
-            const blob = await buildPdfBlobFromPageItems(chunk.items, sourceCache, {
-              enabled: state.addPageNumbers,
-              startNumber: chunk.startNum,
-              totalNumber: chunk.totalNum,
-            });
-
-            generated.push({
-              filename: chunk.filename,
-              blob,
-              rangeLabel: chunk.rangeLabel,
-              pageCount: chunk.items.length,
-            });
-          }
-
-          state.lastSplitResults = generated;
-
-          if (generated.length === 1) {
-            state.lastZipBlob = null;
-            state.lastZipFilename = '';
-            updateProgress('Starting download...', 95, generated[0].filename);
-            await yieldToMain();
-            window.saveAs(generated[0].blob, generated[0].filename);
-            hideProgress();
-            renderSplitResultsList();
-            showToast(`Downloaded "${generated[0].filename}" (${formatBytes(generated[0].blob.size)}).`, 'success');
-          } else {
-            updateProgress('Compressing ZIP...', 85, `Bundling ${generated.length} PDF files...`);
-            await yieldToMain();
-
-            const zip = new window.JSZip();
-            for (const item of generated) {
-              zip.file(item.filename, item.blob);
-            }
-
-            const zipBlob = await zip.generateAsync(
-              { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 5 } },
-              (meta) => {
-                const zipPct = 85 + Math.round((meta.percent / 100) * 14);
-                updateProgress('Compressing ZIP...', zipPct, `${Math.round(meta.percent)}% compressed`);
-              }
-            );
-
-            const zipName = `${prefix}_split_${generated.length}_files.zip`;
-            state.lastZipBlob = zipBlob;
-            state.lastZipFilename = zipName;
-
-            window.saveAs(zipBlob, zipName);
-            hideProgress();
-            renderSplitResultsList();
-            showToast(`Downloaded "${zipName}" with ${generated.length} PDFs.`, 'success');
-          }
-        } catch (err) {
-          hideProgress();
-          showToast('An error occurred while splitting your PDF. Please try again.', 'error');
-        }
-      }
-
-      function renderSplitResultsList() {
-        const results = state.lastSplitResults;
-        if (!results || results.length === 0) {
-          dom.splitResultsContainer.classList.add('hidden');
-          return;
-        }
-
-        dom.splitResultsContainer.classList.remove('hidden');
-        dom.splitResultsSummary.textContent = `Generated Files (${results.length})`;
-        dom.btnRedownloadZip.classList.toggle('hidden', !state.lastZipBlob);
-
-        dom.splitResultsList.innerHTML = '';
-        results.forEach((item, idx) => {
-          const li = document.createElement('li');
-          li.className = 'flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200/80';
-
-          const metaDiv = document.createElement('div');
-          metaDiv.className = 'min-w-0 flex-1';
-          metaDiv.innerHTML = `
-            <div class="text-xs font-semibold text-slate-800 truncate"></div>
-            <div class="text-[11px] text-slate-500"></div>
-          `;
-          metaDiv.children[0].textContent = item.filename;
-          metaDiv.children[0].title = item.filename;
-          metaDiv.children[1].textContent = `${item.rangeLabel} • ${formatBytes(item.blob.size)}`;
-
-          const dlBtn = document.createElement('button');
-          dlBtn.type = 'button';
-          dlBtn.dataset.splitIdx = String(idx);
-          dlBtn.className = 'touch-target px-3 py-1.5 rounded-lg bg-white hover:bg-brand-50 border border-slate-200 hover:border-brand-300 text-brand-700 text-xs font-semibold shrink-0 transition-colors';
-          dlBtn.textContent = 'Download';
-
-          li.appendChild(metaDiv);
-          li.appendChild(dlBtn);
-          dom.splitResultsList.appendChild(li);
-        });
-
-        applySplitListExpandedState();
-      }
-
-      function applySplitListExpandedState() {
-        dom.splitResultsList.classList.toggle('hidden', !state.splitListExpanded);
-        dom.btnToggleSplitList.setAttribute('aria-expanded', String(state.splitListExpanded));
-        dom.splitResultsChevron.classList.toggle('rotate-180', state.splitListExpanded);
-      }
-
-      // =========================================================================
-      // 12. Clear All & Memory Teardown
-      // =========================================================================
-      function clearWorkspace() {
-        renderQueue.length = 0;
-        queuedPageIds.clear();
-        for (const source of state.sourceFiles.values()) {
-          if (source.pdfJsDoc && typeof source.pdfJsDoc.destroy === 'function') {
-            source.pdfJsDoc.destroy();
-          }
-        }
-        state.sourceFiles.clear();
-        state.pages = [];
-        state.prefixTouchedByUser = false;
-        state.filePrefix = 'Document';
-        dom.inputFilePrefix.value = 'Document';
-        clearExcelData(true);
-        clearLastSplitResults();
-        renderWorkspace();
-        showToast('Workspace cleared and browser memory freed.', 'info');
-      }
-
-      // =========================================================================
-      // 13. Event Listeners & Delegation
-      // =========================================================================
-      function triggerFilePicker() {
-        dom.fileInput.value = '';
-        dom.fileInput.click();
-      }
-
-      dom.fileInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files.length > 0) {
-          handleFiles(e.target.files);
-        }
-      });
-
-      dom.btnSelectFiles.addEventListener('click', (e) => {
-        e.stopPropagation();
-        triggerFilePicker();
-      });
-
-      dom.btnLoadSample.addEventListener('click', (e) => {
-        e.stopPropagation();
-        loadSamplePdf();
-      });
-
-      dom.dropzone.addEventListener('click', () => triggerFilePicker());
-      dom.btnHeaderAdd.addEventListener('click', triggerFilePicker);
-      dom.btnSidebarAdd.addEventListener('click', triggerFilePicker);
-
-      // Drag-and-drop wiring on both empty dropzone and active workspace strip
-      function bindDropTarget(el) {
-        ['dragenter', 'dragover'].forEach((evt) => {
-          el.addEventListener(evt, (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            el.classList.add('dropzone-active');
-          });
-        });
-        ['dragleave', 'drop'].forEach((evt) => {
-          el.addEventListener(evt, (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            el.classList.remove('dropzone-active');
-          });
-        });
-        el.addEventListener('drop', (e) => {
-          const files = e.dataTransfer && e.dataTransfer.files;
-          if (files && files.length > 0) handleFiles(files);
-        });
-      }
-
-      bindDropTarget(dom.dropzone);
-      bindDropTarget(dom.workspaceDropStrip);
-
-      // Prevent accidental browser navigation when dropping outside dropzones
-      window.addEventListener('dragover', (e) => e.preventDefault());
-      window.addEventListener('drop', (e) => e.preventDefault());
-
-      // Per-page grid controls (Event Delegation)
-      dom.pagesGrid.addEventListener('click', (e) => {
-        const card = e.target.closest('article[data-page-id]');
-        if (!card) return;
-        const pageId = card.dataset.pageId;
-        const idx = state.pages.findIndex((p) => p.id === pageId);
-        if (idx === -1) return;
-
-        const actionTarget = e.target.closest('[data-action]');
-        if (!actionTarget) return;
-        const action = actionTarget.dataset.action;
-
-        if (action === 'toggle-select') {
-          // Handled by change event on checkbox
-          return;
-        }
-
-        if (action === 'toggle-select-stage') {
-          state.pages[idx].selected = !state.pages[idx].selected;
-          updatePageCardElement(card, state.pages[idx], idx, state.pages.length);
-          updateSelectionUI();
-          updateSplitPreviews();
-          return;
-        }
-
-        if (action === 'rotate') {
-          state.pages[idx].rotation = (state.pages[idx].rotation + 90) % 360;
-          updatePageCardElement(card, state.pages[idx], idx, state.pages.length);
-          clearLastSplitResults();
-          return;
-        }
-
-        if (action === 'move-left' && idx > 0) {
-          const temp = state.pages[idx - 1];
-          state.pages[idx - 1] = state.pages[idx];
-          state.pages[idx] = temp;
-          clearLastSplitResults();
-          renderWorkspace();
-          return;
-        }
-
-        if (action === 'move-right' && idx < state.pages.length - 1) {
-          const temp = state.pages[idx + 1];
-          state.pages[idx + 1] = state.pages[idx];
-          state.pages[idx] = temp;
-          clearLastSplitResults();
-          renderWorkspace();
-          return;
-        }
-
-        if (action === 'delete') {
-          state.pages.splice(idx, 1);
-          clearLastSplitResults();
-          renderWorkspace();
-          showToast('Page removed from workspace.', 'info', 2500);
-        }
-      });
-
-      dom.pagesGrid.addEventListener('change', (e) => {
-        if (e.target.matches('input[data-action="toggle-select"]')) {
-          const card = e.target.closest('article[data-page-id]');
-          if (!card) return;
-          const idx = state.pages.findIndex((p) => p.id === card.dataset.pageId);
-          if (idx === -1) return;
-          state.pages[idx].selected = e.target.checked;
-          updatePageCardElement(card, state.pages[idx], idx, state.pages.length);
-          updateSelectionUI();
-          updateSplitPreviews();
-        }
-      });
-
-      // Bulk selection toolbar actions
-      dom.btnSelectAll.addEventListener('click', () => {
-        state.pages.forEach((p) => { p.selected = true; });
-        renderWorkspace();
-      });
-
-      dom.btnDeselectAll.addEventListener('click', () => {
-        state.pages.forEach((p) => { p.selected = false; });
-        renderWorkspace();
-      });
-
-      dom.btnInvertSelection.addEventListener('click', () => {
-        state.pages.forEach((p) => { p.selected = !p.selected; });
-        renderWorkspace();
-      });
-
-      dom.btnDeleteSelected.addEventListener('click', () => {
-        const count = state.pages.filter((p) => p.selected).length;
-        if (count === 0) return;
-        state.pages = state.pages.filter((p) => !p.selected);
-        clearLastSplitResults();
-        renderWorkspace();
-        showToast(`Deleted ${count} selected ${count === 1 ? 'page' : 'pages'}.`, 'info');
-      });
-
-      // Split mode tabs
-      function setSplitMode(mode) {
-        state.splitMode = mode;
-        const isInterval = mode === 'interval';
-
-        dom.tabSplitInterval.setAttribute('aria-selected', String(isInterval));
-        dom.tabSplitExtract.setAttribute('aria-selected', String(!isInterval));
-
-        dom.tabSplitInterval.classList.toggle('bg-white', isInterval);
-        dom.tabSplitInterval.classList.toggle('text-brand-700', isInterval);
-        dom.tabSplitInterval.classList.toggle('shadow-sm', isInterval);
-        dom.tabSplitInterval.classList.toggle('text-slate-600', !isInterval);
-
-        dom.tabSplitExtract.classList.toggle('bg-white', !isInterval);
-        dom.tabSplitExtract.classList.toggle('text-brand-700', !isInterval);
-        dom.tabSplitExtract.classList.toggle('shadow-sm', !isInterval);
-        dom.tabSplitExtract.classList.toggle('text-slate-600', isInterval);
-
-        dom.panelSplitInterval.classList.toggle('hidden', !isInterval);
-        dom.panelSplitExtract.classList.toggle('hidden', isInterval);
-
-        updateSplitPreviews();
-      }
-
-      dom.tabSplitInterval.addEventListener('click', () => setSplitMode('interval'));
-      dom.tabSplitExtract.addEventListener('click', () => setSplitMode('extract'));
-
-      // Split interval stepper & input
-      dom.inputSplitInterval.addEventListener('input', updateSplitPreviews);
-      dom.btnIntervalDec.addEventListener('click', () => {
-        const cur = parseInt(dom.inputSplitInterval.value, 10) || 2;
-        dom.inputSplitInterval.value = String(Math.max(1, cur - 1));
-        updateSplitPreviews();
-      });
-      dom.btnIntervalInc.addEventListener('click', () => {
-        const cur = parseInt(dom.inputSplitInterval.value, 10) || 1;
-        const max = Math.max(1, state.pages.length);
-        dom.inputSplitInterval.value = String(Math.min(max, cur + 1));
-        updateSplitPreviews();
-      });
-
-      // Extract mode radio buttons
-      document.querySelectorAll('input[name="extract-mode"]').forEach((radio) => {
-        radio.addEventListener('change', (e) => {
-          state.extractMode = e.target.value;
-          updateSplitPreviews();
-        });
-      });
-
-      // Custom file prefix input
-      dom.inputFilePrefix.addEventListener('input', () => {
-        state.prefixTouchedByUser = true;
-        updateSplitPreviews();
-      });
-
-      // Excel Auto-Naming event listeners
-      dom.btnUploadExcel.addEventListener('click', () => {
-        dom.excelFileInput.value = '';
-        dom.excelFileInput.click();
-      });
-
-      dom.excelFileInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files.length > 0) {
-          handleExcelFile(e.target.files[0]);
-        }
-      });
-
-      dom.btnClearExcel.addEventListener('click', () => clearExcelData(false));
-
-      dom.selectExcelSheet.addEventListener('change', (e) => {
-        state.excelSheetName = e.target.value;
-        extractNamesFromExcel();
-      });
-
-      dom.inputExcelCol.addEventListener('input', extractNamesFromExcel);
-      dom.inputExcelRow.addEventListener('input', extractNamesFromExcel);
-
-      // Page numbering toggles
-      dom.togglePageNumbers.addEventListener('change', (e) => {
-        state.addPageNumbers = e.target.checked;
-        dom.pageNumberOptions.classList.toggle('hidden', !state.addPageNumbers);
-      });
-
-      document.querySelectorAll('input[name="numbering-scope"]').forEach((radio) => {
-        radio.addEventListener('change', (e) => {
-          state.resetNumberingPerSplit = e.target.value === 'reset';
-        });
-      });
-
-      // Export & Split buttons
-      dom.btnHeaderMerge.addEventListener('click', exportMergedPdf);
-      dom.btnSidebarMerge.addEventListener('click', exportMergedPdf);
-      dom.btnMobileMerge.addEventListener('click', exportMergedPdf);
-      dom.btnRunSplit.addEventListener('click', runSmartSplit);
-
-      dom.btnMobileSplit.addEventListener('click', () => {
-        dom.exportPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-
-      // Collapsible individual split downloads
-      dom.btnToggleSplitList.addEventListener('click', () => {
-        state.splitListExpanded = !state.splitListExpanded;
-        applySplitListExpandedState();
-      });
-
-      dom.btnRedownloadZip.addEventListener('click', () => {
-        if (state.lastZipBlob && state.lastZipFilename) {
-          window.saveAs(state.lastZipBlob, state.lastZipFilename);
-        }
-      });
-
-      dom.splitResultsList.addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-split-idx]');
-        if (!btn) return;
-        const idx = parseInt(btn.dataset.splitIdx, 10);
-        const item = state.lastSplitResults[idx];
-        if (item && item.blob) {
-          window.saveAs(item.blob, item.filename);
-        }
-      });
-
-      // Clear All Confirmation Modal
-      dom.btnClearAll.addEventListener('click', () => {
-        dom.confirmModal.classList.remove('hidden');
-      });
-      dom.btnConfirmCancel.addEventListener('click', () => {
-        dom.confirmModal.classList.add('hidden');
-      });
-      dom.confirmModal.addEventListener('click', (e) => {
-        if (e.target === dom.confirmModal) dom.confirmModal.classList.add('hidden');
-      });
-      dom.btnConfirmProceed.addEventListener('click', () => {
-        dom.confirmModal.classList.add('hidden');
-        clearWorkspace();
-      });
-
-      // Escape key closes confirm modal
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !dom.confirmModal.classList.contains('hidden')) {
-          dom.confirmModal.classList.add('hidden');
-        }
-      });
-
-      // Initialize IntersectionObserver on boot
-      initObserver();
-    })();
-  </script>
+  <!-- Interactive PDF Page Editor Modal -->
+  <div id="page-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex flex-col p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-5xl w-full mx-auto flex-1 flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-slate-50">
+        <div class="flex items-center gap-2">
+          <h3 id="editor-page-title" class="text-sm sm:text-base font-extrabold text-slate-900">Edit Page</h3>
+          <input id="editor-color" type="color" value="#4f46e5" class="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer" title="Tool color" />
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-editor-tool="text" class="touch-target px-3 rounded-xl text-xs font-bold bg-brand-600 text-white">Text</button>
+          <button type="button" data-editor-tool="signature" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Sign</button>
+          <button type="button" data-editor-tool="whiteout" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Whiteout</button>
+          <button type="button" data-editor-tool="redact" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Redact</button>
+          <button type="button" data-editor-tool="pen" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Pen</button>
+          <button type="button" data-editor-tool="highlight" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Highlight</button>
+          <button type="button" data-editor-tool="stamp" class="touch-target px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Stamp</button>
+        </div>
+      </div>
+
+      <!-- Tool Sub-Options -->
+      <div class="px-4 py-2 border-b border-slate-100 bg-white flex flex-wrap items-center gap-2">
+        <div id="editor-text-opts" class="flex items-center gap-2 flex-1">
+          <input id="editor-text-value" type="text" placeholder="Type text, then click on page to place..." class="touch-target flex-1 px-3 rounded-xl border border-slate-200 text-xs sm:text-sm" />
+          <input id="editor-text-size" type="number" min="10" max="64" value="18" class="touch-target w-20 px-2 rounded-xl border border-slate-200 text-xs font-bold" />
+        </div>
+        <div id="editor-stamp-opts" class="hidden flex items-center gap-2">
+          <select id="editor-stamp-value" class="touch-target px-3 rounded-xl border border-slate-200 text-xs font-bold">
+            <option value="APPROVED">APPROVED</option>
+            <option value="DRAFT">DRAFT</option>
+            <option value="CONFIDENTIAL">CONFIDENTIAL</option>
+            <option value="PAID">PAID</option>
+          </select>
+        </div>
+        <button id="btn-editor-undo" type="button" class="touch-target px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Undo</button>
+        <button id="btn-editor-clear" type="button" class="touch-target px-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">Clear</button>
+      </div>
+
+      <!-- Zoomed Page Canvas Stage -->
+      <div class="flex-1 overflow-auto bg-slate-200/70 p-4 flex items-start justify-center">
+        <div class="relative inline-block shadow-xl bg-white">
+          <canvas id="editor-bg-canvas" class="block max-w-full h-auto"></canvas>
+          <canvas id="editor-overlay-canvas" class="absolute inset-0 w-full h-full cursor-crosshair touch-none"></canvas>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-200 bg-slate-50">
+        <button id="btn-editor-cancel" type="button" class="touch-target px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">Cancel</button>
+        <button id="btn-editor-save" type="button" class="btn-premium touch-target px-5 rounded-xl text-white text-sm font-bold">Save Annotations</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Signature Pad Modal -->
+  <div id="sig-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card-animate bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-3">
+      <h3 class="text-base font-extrabold text-slate-900">Draw or Type Signature</h3>
+      <canvas id="sig-pad-canvas" width="420" height="150" class="w-full h-36 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 touch-none cursor-crosshair"></canvas>
+      <div class="flex gap-2">
+        <input id="sig-type-input" type="text" placeholder="Or type signature..." class="touch-target flex-1 px-3 rounded-xl border border-slate-200 text-sm" />
+        <button id="btn-sig-type-apply" type="button" class="touch-target px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Apply</button>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btn-sig-clear" type="button" class="touch-target px-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">Clear</button>
+        <button id="btn-sig-cancel" type="button" class="touch-target px-3 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold">Cancel</button>
+        <button id="btn-sig-insert" type="button" class="btn-premium touch-target px-4 rounded-xl text-white text-xs font-bold">Insert Signature</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Clear Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card-animate bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-extrabold text-slate-900 mb-1.5">Clear workspace?</h3>
+      <p class="text-sm text-slate-500 mb-5">Removes all loaded PDFs, Excel lists, and annotations from browser memory.</p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="touch-target px-4 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold">Cancel</button>
+        <button id="btn-confirm-proceed" type="button" class="touch-target px-4 rounded-xl bg-rose-600 text-white text-sm font-semibold">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress Overlay Modal -->
+  <div id="progress-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card-animate bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="progress-status-text" class="text-sm sm:text-base font-extrabold text-slate-900">Processing...</h3>
+        <span id="progress-percent" class="text-sm font-extrabold text-brand-600 tabular-nums">0%</span>
+      </div>
+      <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-2">
+        <div id="progress-bar-fill" class="h-full bg-gradient-to-r from-brand-600 to-violet-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+      </div>
+      <p id="progress-subtext" class="text-xs text-slate-500 truncate">All processing happens locally on your device.</p>
+    </div>
+  </div>
+
+  <!-- Modular ES6 Entry Point -->
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
