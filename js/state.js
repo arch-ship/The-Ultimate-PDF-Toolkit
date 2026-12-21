@@ -39,6 +39,9 @@ export const state = {
     subject: '',
   },
 
+  // Filled AcroForm field values keyed by `${fileId}::${fieldName}`
+  formFieldValues: {},
+
   // Split results
   lastSplitResults: [],
   lastZipBlob: null,
@@ -54,7 +57,7 @@ export const state = {
   excelNames: [],
 
   // UI flags
-  activeStudio: 'pdf', // 'pdf' | 'tools' | 'audio' | 'video' | 'docs' | 'recipes'
+  activeStudio: 'pdf',
   drawerOpen: false,
   isBusy: false,
 
